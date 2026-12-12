@@ -1,0 +1,23 @@
+{
+  "PIX-01": {
+    "status": "planned"
+  },
+  "PIX-02": {
+    "status": "planned"
+  },
+  "ART-01": {
+    "status": "manual"
+  },
+  "ASE-01": {
+    "status": "planned"
+  },
+  "JOB-01": {
+    "status": "planned"
+  },
+  "MCP-01": {
+    "status": "planned"
+  },
+  "LOCAL-01": {
+    "status": "planned"
+  }
+}
