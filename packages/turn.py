@@ -4,7 +4,7 @@ import re
 from io import BytesIO
 import os
 
-import httpx
+import openai
 from PIL import Image
 
 from . import studio
@@ -44,23 +44,17 @@ def generate(reference, view, notes):
     if mime == "image/jpeg" and not reference.startswith(b"\xff\xd8"):
         raise ValueError("Expected a PNG or JPEG reference")
     try:
-        response = httpx.post("https://api.openai.com/v1/images/edits",
-            headers={"Authorization": "Bearer " + key},
-            files={"image": ("reference.png" if mime == "image/png" else "reference.jpg", reference, mime)},
-            data={"model":"gpt-image-2.5-flare", "prompt":prompt(view, notes), "background":"transparent",
-                  "quality":"low", "output_format":"png", "size":"1536x1024" if view == "sheet" else "1024x1536"},
-            timeout=300)
-        response.raise_for_status()
-        return base64.b64decode(response.json()["data"][0]["b64_json"], validate=True)
-    except httpx.HTTPStatusError as exc:
-        status = exc.response.status_code
-        error = {}
-        try:
-            error = exc.response.json().get("error", {})
-            code = error.get("code")
-        except (ValueError, AttributeError):
-            code = None
-            error = {}
+        with openai.OpenAI(api_key=key, base_url="https://api.openai.com/v1",
+                           max_retries=0, timeout=300) as client:
+            response = client.images.edit(
+                image=("reference.png" if mime == "image/png" else "reference.jpg", reference, mime),
+                model="gpt-image-2.5-flare", prompt=prompt(view, notes), background="transparent",
+                quality="low", output_format="png", size="1536x1024" if view == "sheet" else "1024x1536")
+        return base64.b64decode(response.data[0].b64_json, validate=True)
+    except openai.APIStatusError as exc:
+        status = exc.status_code
+        error = exc.body if isinstance(exc.body, dict) else {}
+        code = error.get("code")
         # Provider responses may contain private input. Only show known diagnostics.
         reason = {
             "credit_balance_exhausted": "No API credits left. Use My image agent or check API billing.",
@@ -85,11 +79,11 @@ def generate(reference, view, notes):
             if "verif" in message and "organization" in message:
                 reason = "Verifique sua organiza??o na plataforma da OpenAI para usar este modelo."
         raise ValueError(f"OpenAI HTTP {status}: {reason}") from None
-    except httpx.TimeoutException:
+    except openai.APITimeoutError:
         raise ValueError("OpenAI timed out. Check usage before retrying.") from None
-    except httpx.HTTPError:
+    except openai.APIConnectionError:
         raise ValueError("Unable to connect to OpenAI. Check your connection.") from None
-    except (KeyError, IndexError, TypeError, ValueError):
+    except (openai.OpenAIError, AttributeError, KeyError, IndexError, TypeError, ValueError):
         raise ValueError("No usable image returned. Check usage before retrying.") from None
 
 

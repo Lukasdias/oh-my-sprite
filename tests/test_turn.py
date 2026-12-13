@@ -1,5 +1,5 @@
 import base64
-import httpx
+import httpx2 as httpx
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -49,7 +49,7 @@ class Turn(unittest.TestCase):
                 turn.assemble(self.master,encode(image))
         self.assertEqual(len(studio.history()),1)
 
-    @patch("packages.turn.httpx.post")
+    @patch("httpx2.HTTPTransport.handle_request")
     def test_paid_boundary(self,post):
         url="/v1/turn/generate?view=sheet&master="+self.master
         self.assertEqual(self.client.post(url).status_code,403)
@@ -58,15 +58,18 @@ class Turn(unittest.TestCase):
             self.assertEqual(self.client.post(url,headers=headers).status_code,422)
         post.assert_not_called()
         with patch.dict(os.environ,OPENAI_API_KEY="test"):
-            post.return_value.json.return_value={"data":[{"b64_json":base64.b64encode(b"fixture").decode()}]}
+            post.return_value=httpx.Response(200,json={"data":[{"b64_json":base64.b64encode(b"fixture").decode()}]})
             self.assertEqual(self.client.post(url,headers=headers).content,b"fixture")
-        self.assertEqual(post.call_args.kwargs["data"]["size"],"1536x1024")
-        self.assertIn("4 column by 2 row",post.call_args.kwargs["data"]["prompt"])
-        self.assertEqual(post.call_args.kwargs["data"]["quality"],"low")
-        self.assertEqual(post.call_args.kwargs["data"]["model"],"gpt-image-2.5-flare")
-        self.assertEqual(post.call_args.kwargs["files"]["image"][1],encode(self.front))
+        post.assert_called_once()
+        request = post.call_args.args[0]
+        self.assertEqual(str(request.url), "https://api.openai.com/v1/images/edits")
+        body = request.read()
+        for field, value in [("size","1536x1024"), ("quality","low"), ("model","gpt-image-2.5-flare")]:
+            self.assertIn(f'name="{field}"\r\n\r\n{value}\r\n'.encode(), body)
+        self.assertIn(b"4 column by 2 row", body)
+        self.assertIn(encode(self.front), body)
 
-    @patch("packages.turn.httpx.post")
+    @patch("httpx2.HTTPTransport.handle_request")
     def test_credit_error(self, post):
         post.return_value = httpx.Response(429, request=httpx.Request("POST","https://example.test"),
             json={"error":{"code":"credit_balance_exhausted","message":"private input"}})

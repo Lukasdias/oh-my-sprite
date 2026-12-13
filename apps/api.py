@@ -45,7 +45,7 @@ async def guard(request: Request, call_next):
 def index(request: Request):
     page = CLIENT / "_shell.html"
     if not page.exists():
-        return HTMLResponse("Run Start Studio.cmd to build the studio.", status_code=503)
+        return HTMLResponse("Build the Studio client with npm run build in apps/studio.", status_code=503)
     return HTMLResponse(page.read_text(encoding="utf8").replace(
         "<script", f'<script nonce="{request.state.nonce}"'))
 
@@ -104,9 +104,10 @@ async def render(request: Request, width: int = 64, height: int = 96, colors: in
 
 if __name__ == "__main__":
     sock = socket.socket()
-    sock.bind(("127.0.0.1", 0))
+    container = os.getenv("OMS_CONTAINER") == "1"
+    sock.bind(("0.0.0.0", 8765) if container else ("127.0.0.1", 0))
     url = f"http://127.0.0.1:{sock.getsockname()[1]}/#{TOKEN}"
     print("Private studio link (keep local):", url, flush=True)
-    if not os.getenv("OMS_NO_BROWSER"):
+    if not container and not os.getenv("OMS_NO_BROWSER"):
         threading.Timer(1, webbrowser.open, args=(url,)).start()
     uvicorn.Server(uvicorn.Config(app, access_log=False)).run(sockets=[sock])

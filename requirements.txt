@@ -5,3 +5,5 @@ mcp==1.30.0
 httpx==0.29.0
 python-dotenv==1.2.4
 python-multipart==0.0.34
+openai==3.68.0
+httpx2==2.18.1

@@ -22,5 +22,13 @@
   },
   "LOCAL-01": {
     "status": "planned"
+  },
+  "API-01": {
+    "status": "verified",
+    "test": "tests.test_turn.Turn.test_paid_boundary"
+  },
+  "API-02": {
+    "status": "verified",
+    "test": "tests.test_turn.Turn.test_credit_error"
   }
 }

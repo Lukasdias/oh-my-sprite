@@ -29,6 +29,8 @@ Create one front-facing master by default. Require approval before optional eigh
 | ASE-01 | Export to a Windows path containing spaces and accents. Reopen in Aseprite, confirm canvas, layer and frame count, edit one pixel in a copy and compare the original rendered RGBA with the PNG. |
 | JOB-01 | Cancel during processing, restart the service and retry. No partial version appears, prior exports remain byte-identical and the retry has its own ID. |
 | MCP-01 | With desktop closed and provider keys unset, a real MCP client imports a redraw, processes it, previews it and exports PNG. Desktop history later shows the same version ID. |
+| API-01 | Confirmed sheet edits use the SDK with the approved reference and expected settings. Missing confirmation or key makes no request. |
+| API-02 | A simulated exhausted balance produces one request and a safe diagnostic. |
 | LOCAL-01 | Block outbound networking and complete import through PNG export. A corrupt image, blank sprite and out-of-project path each fail without creating a version. |
 
 ## Delivery order
