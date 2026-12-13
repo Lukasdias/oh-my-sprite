@@ -1,9 +1,11 @@
 {
   "PIX-01": {
-    "status": "planned"
+    "status": "verified",
+    "test": "tests.test_pixel.Pixel.test_grid"
   },
   "PIX-02": {
-    "status": "planned"
+    "status": "verified",
+    "test": "tests.test_pixel.Pixel.test_fit"
   },
   "ART-01": {
     "status": "manual"
