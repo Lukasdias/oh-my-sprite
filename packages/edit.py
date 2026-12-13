@@ -94,7 +94,7 @@ def reference(version):
     return studio.read(record["asset_id"], original=True)
 
 
-def revise(parent_id, data, kind="pixels", effect="none"):
+def revise(parent_id, data, kind="pixels", effect="none", *, layers=None):
     parent = studio.history(parent_id)[0]
     old = turn.decode(studio.read(parent_id))
     new = turn.decode(data)
@@ -131,4 +131,10 @@ def revise(parent_id, data, kind="pixels", effect="none"):
     with closing(studio.db()) as con, con:
         con.execute("INSERT INTO versions (id,asset,settings,png) VALUES (?,?,?,?)",
                     (version, parent["asset_id"], json.dumps(report), png))
+        if layers is not None:
+            view, document = layers
+            con.execute("""INSERT INTO layer_documents(version,view,document)
+                           SELECT ?,view,document FROM layer_documents WHERE version=? AND view<>?""",
+                        (version, parent_id, view))
+            con.execute("INSERT INTO layer_documents VALUES(?,?,?)", (version, view, document))
     return studio.history(version)[0]

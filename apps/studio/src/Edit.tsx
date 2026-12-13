@@ -287,4 +287,4 @@ export function Review({
 
 export { PixelEditor } from "./pixels/PixelEditor";
 export { Confirm, Instructions, wheelZoom } from "./pixels/controls";
-export { compose, doubled, toPng } from "./pixels/drawing";
+export { doubled } from "./pixels/drawing";

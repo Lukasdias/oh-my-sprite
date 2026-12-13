@@ -100,6 +100,7 @@ export function SpriteStage({
       {tool === "pixels" && frame && version ? (
         <PixelEditor
           key={version.id + ":" + index}
+          path={`sprites/${version.id}/layers?view=${index}`}
           draftId={draftKey("pixels:" + version.id + ":" + index)}
           src={frame}
           width={width}

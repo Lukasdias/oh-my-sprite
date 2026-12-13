@@ -1,10 +1,10 @@
+import { Swatches } from "./Swatches";
 import clsx from "clsx";
 import { Check, Maximize, Minus, Plus, X } from "lucide-react";
 import { motion } from "motion/react";
 import { Spinner } from "../Spinner";
 import { tr } from "../i18n";
 
-import { toPng } from "./drawing";
 import { type PixelEditorModel } from "./usePixelEditor";
 
 export function PixelPalette({
@@ -25,7 +25,7 @@ export function PixelPalette({
   draftId,
   onCancel,
   onSave,
-  pixels,
+  encoded,
 }: PixelEditorModel["pixelPalette"]) {
   return (
     <footer className="pe-footer">
@@ -38,6 +38,7 @@ export function PixelPalette({
             onChange={(e) => setColor(e.target.value)}
           />
         </label>
+        <Swatches color={color} onPick={setColor} />
         <div className="pe-palette" role="list" aria-label={tr("Sprite colors")}>
           {palette.map((c) => (
             <button
@@ -105,7 +106,7 @@ export function PixelPalette({
             className="blue"
             disabled={!dirty || over || saving}
             aria-busy={saving}
-            onClick={async () => onSave(await toPng(pixels.current!, w, h))}
+            onClick={() => onSave(new Blob([encoded], { type: "application/json" }))}
           >
             {saving ? <Spinner /> : <Check />}
             {saving ? tr("Saving version") : tr("Save as new version")}

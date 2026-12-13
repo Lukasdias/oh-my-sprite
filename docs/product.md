@@ -38,6 +38,8 @@ Import a 4 × 4 sheet or generate one. Inspect the seam warnings before acceptin
 | QA-01 | Local sheet checks flag duplicate, edge-touching and strongly mirrored synthetic poses without a provider call. |
 | FRAME-01 | Only the requested grid cell changes on replacement. Invalid frames and missing confirmation make no paid call. No clip is saved before approval. |
 | USAGE-01 | Two identical submissions with the same job key produce a single provider attempt and preserve the configured estimate. |
+| LAYER-01 | Visible layers compose into the exported PNG. Hidden layers reopen with their data intact. Invalid stacks create no version. |
+| LAYER-02 | Editing one turntable cell preserves previously saved layer stacks in other cells. The approved front stays locked. |
 | PROJ-01 | Projects isolate image IDs and histories. Archiving blocks access until restored. |
 | BACKUP-01 | Restoring a snapshot creates a separate historical copy. Daily startup backups run once per day. |
 | QUEUE-01 | Duplicate submissions share one provider call. Queued work can be cancelled. A running request cannot be cancelled and completed results survive recovery. |

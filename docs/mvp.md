@@ -4,7 +4,7 @@ See [setup and storage](architecture.md) for launch instructions and [the editor
 
 ## Request conventions
 
-Use the origin printed by the launcher or `http://127.0.0.1:8765` under Compose. Parameters below go in the query string unless marked as body fields. Send raw image bytes for image uploads. The two exceptions to the raw-body pattern are multipart front approval and JSON map saves.
+Use the origin printed by the launcher or `http://127.0.0.1:8765` under Compose. Parameters below go in the query string unless marked as body fields. Send raw image bytes for image uploads. Front approval uses multipart files. Maps and layer stacks use JSON.
 
 The normal request limit is 20 MiB. Missing resources generally return 404, invalid images or settings 422, and oversized bodies 413. Foreign browser origins and unconfirmed generation return 403. A provider failure can also return 422. Check the response detail before resubmitting.
 
@@ -112,6 +112,11 @@ To redo one pose, use the confirmed `POST /v1/animations/generate` operation wit
 Studio builds the timing JSON download in the browser. The strip endpoint returns PNG bytes only.
 
 ## Sprite editing API
+
+`GET /v1/sprites/{id}/layers?view=0` returns a `layers` array in bottom-to-top order or null for a flat source. Use view 0 for single sprites and 1 through 7 for editable turntable cells.
+
+`POST /v1/sprites/{id}/layers?view=0` takes a JSON array of 1–12 objects. Each has a `name` (1–48 characters), a boolean `visible` and `rgba` (base64 of row-major RGBA bytes for one source cell). Alpha must be 0 or 255. The server composites visible layers, validates the palette, and saves a child version with the other views intact. Ordinary PNG revisions and AI enhancements start a flat version. Prior layered versions remain available.
+
 
 Sprites use 2:3 cells at 64×96, 96×144 or 128×192. Turntables hold eight cells of the
 front's size, and clips use the cell of their source.

@@ -121,6 +121,17 @@ def run(url, tmp):
             page.mouse.down()
             page.mouse.move(*at(6, 2), steps=4)
             page.mouse.up()
+            page.keyboard.press("s")
+            page.mouse.move(*at(2, 2))
+            page.mouse.down()
+            page.mouse.move(*at(6, 2))
+            page.mouse.up()
+            expect(page.locator(".pe-selection")).to_be_visible()
+            page.keyboard.press("ArrowDown")
+            assert canvas.evaluate("c=>c.getContext('2d').getImageData(2,3,1,1).data[3]") == 255
+            page.keyboard.press("Control+z")
+            page.keyboard.press("Escape")
+            page.keyboard.press("b")
             expect(save).to_be_enabled()
             page.keyboard.press("Control+z")
             expect(save).to_be_disabled()
@@ -141,6 +152,17 @@ def run(url, tmp):
             page.get_by_role("button", name="Pixel editor").click()
             expect(save).to_be_enabled()
             assert canvas.evaluate("c => c.toDataURL()") == before_reload
+            click("Save swatch")
+            expect(page.get_by_role("button", name="Remove swatch")).to_be_visible()
+            click("Duplicate layer")
+            click("Flip layer horizontally")
+            assert canvas.evaluate("c => c.toDataURL()") != before_reload
+            click("Hide layer")
+            assert canvas.evaluate("c => c.toDataURL()") == before_reload
+            page.keyboard.press("Control+z")
+            expect(page.get_by_role("button", name="Hide layer", exact=True)).to_be_visible()
+            page.keyboard.press("Control+Shift+z")
+            expect(page.get_by_role("button", name="Show layer", exact=True)).to_be_visible()
             save.click()
             expect(page.locator(".pe-board")).to_have_count(0)
             history = api(url, "/v1/versions")
@@ -152,6 +174,11 @@ def run(url, tmp):
             assert im.getpixel((3, 94)) == cream and im.getpixel((60, 94)) == cream
             assert im.getpixel((16, 16)) == cream and im.getpixel((14, 14)) == cream
             assert im.getpixel((1, 2))[3] == 0
+            click("Pixel editor")
+            expect(page.get_by_label("Active layer").locator("option")).to_have_count(2)
+            assert canvas.evaluate("c => c.toDataURL()") == before_reload
+            expect(save).to_be_disabled()
+            click("Cancel")
             print("pixel edit saved", edited["id"][:6])
 
             # Free 2x doubling goes through review; rejecting saves nothing.

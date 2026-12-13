@@ -55,7 +55,7 @@ class Reliability(unittest.TestCase):
         self.assertEqual(len(c.get("/v1/versions").json()), 2)
         self.assertEqual(c.post("/v1/projects?name=X&backup=" + key, headers=headers).status_code, 404)
         with closing(studio.db()) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], studio.SCHEMA_VERSION)
 
     def test_schema(self):
         c = self.client

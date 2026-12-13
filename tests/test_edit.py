@@ -1,3 +1,4 @@
+import base64
 import os
 from io import BytesIO
 from pathlib import Path
@@ -36,6 +37,51 @@ class Edit(unittest.TestCase):
     def revise(self, image, version=None, query=""):
         version = version or self.master["id"]
         return self.client.post(f"/v1/sprites/{version}/revise{query}", content=encode(image))
+
+    def test_layers(self):
+        url = "/v1/sprites/" + self.master["id"] + "/layers"
+        def layer(image, name):
+            return {"name": name, "visible": True, "rgba": base64.b64encode(image.tobytes()).decode()}
+        art = decode(self.png)
+        top = Image.new("RGBA", art.size)
+        top.putpixel((4, 5), (80, 100, 200, 255))
+        layers = [layer(art, "Art"), layer(top, "Details")]
+        result = self.client.post(url, json=layers)
+        self.assertEqual(result.status_code, 200)
+        key = result.json()["id"]
+        self.assertEqual(decode(studio.read(key)).getpixel((4, 5)), (80, 100, 200, 255))
+        self.assertEqual(studio.read(self.master["id"]), self.png)
+        self.assertEqual(self.client.get(url).json(), {"layers": None})
+        child = "/v1/sprites/" + key + "/layers"
+        self.assertEqual(self.client.get(child).json()["layers"], layers)
+        layers[1]["visible"] = False
+        hidden = self.client.post(child, json=layers).json()["id"]
+        self.assertEqual(decode(studio.read(hidden)).tobytes(), art.tobytes())
+        self.assertEqual(self.client.get("/v1/sprites/" + hidden + "/layers").json()["layers"], layers)
+        top.putpixel((0, 0), (0, 255, 0, 127))
+        for bad in [[], [layers[0]]*13, [layer(top,"soft")], [dict(layers[0],rgba="bad")],
+                    [dict(layers[0],visible=False)]]:
+            self.assertEqual(self.client.post(child, json=bad).status_code, 422)
+        self.assertEqual(self.count(), 3)
+
+    def test_layer_views(self):
+        sheet = Image.new("RGBA", (256, 192))
+        for i in range(8):
+            tile = self.pose.copy()
+            tile.paste("black", (14 + i * 3, 33, 21 + i * 3, 44))
+            sheet.paste(tile, (i % 4 * 64, i // 4 * 96))
+        key = turn.assemble(self.master["id"], encode(sheet))["id"]
+        def path(version, view):
+            return f"/v1/sprites/{version}/layers?view={view}"
+        layers = [{"name":"Side", "visible":True, "rgba":base64.b64encode(self.pose.tobytes()).decode()}]
+        self.assertEqual(self.client.post(path(key,0), json=layers).status_code, 422)
+        first = self.client.post(path(key,1), json=layers).json()["id"]
+        second = self.client.post(path(first,2), json=layers).json()["id"]
+        self.assertEqual(self.client.get(path(second,1)).json()["layers"], layers)
+        before, after = [decode(studio.read(k)) for k in (key,second)]
+        for x in (0,3,4,5,6,7):
+            rect = (64*x,0,64*(x+1),96)
+            self.assertEqual(before.crop(rect).tobytes(), after.crop(rect).tobytes())
 
     def test_pixel_revision(self):
         image = decode(self.png)

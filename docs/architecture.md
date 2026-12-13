@@ -41,13 +41,14 @@ python -m apps.api
 |---|---|
 | `assets` | Original bytes and name. A saved concept and its redraw have separate IDs. |
 | `versions` | Asset ID, processed PNG, timestamp and JSON settings including applicable parent, concept and master IDs. |
+| `layer_documents` | Compressed JSON layer stacks keyed by version and view. Saved in the same transaction as the flattened PNG. |
 | `clips` | Source version, optional parent clip, action, direction, strip PNG, FPS, playback and holds. Opening an older database adds missing playback columns and defaults existing clips to loop. |
 | `tilesets` | Kind, tile size, terrain names, atlas PNG, seam report, color count and optional parent. |
 | `tilemaps` | Tileset ID, dimensions, corner rows and optional parent. Tile indices can be derived from the corners. |
 
 [The MCP server](../apps/mcp_server.py) calls Python directly over stdio. It reads files from `imports/` and writes PNG copies to `exports/` under the data directory. The browser downloads files through HTTP or builds them in the client. MCP uses the default history. Project selection organizes data locally and offers no user access control.
 
-The API stores project metadata, snapshots and job results in `data/catalog.sqlite`. The original workspace remains at `data/studio.sqlite`. Additional projects use `data/projects/<id>/studio.sqlite`. A request-scoped project selection also follows generation work into the worker thread. The project database sets SQLite user version 1 after upgrading clip columns.
+The API stores project metadata, snapshots and job results in `data/catalog.sqlite`. The original workspace remains at `data/studio.sqlite`. Additional projects use `data/projects/<id>/studio.sqlite`. A request-scoped project selection also follows generation work into the worker thread. The project database sets SQLite user version 2 after upgrading clip columns and creating the layer table. Existing sprites open as a single base layer. Browser drafts and color bookmarks stay in local storage.
 
 On startup, Studio takes one online SQLite backup per UTC day for each existing active database and keeps seven daily copies per project. Manual copies persist separately. The service checks each copy before registering it. Restoring copies saved artwork into a new project. Backups exclude the job catalog, browser drafts and external files. Monitor disk usage, especially for generated PNGs and manual backups.
 

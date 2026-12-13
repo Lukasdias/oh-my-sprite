@@ -1,3 +1,4 @@
+import { LayerPanel } from "./LayerPanel";
 import { tr } from "../i18n";
 
 import { PixelCanvas } from "./PixelCanvas";
@@ -11,6 +12,7 @@ export function PixelEditor(props: Parameters<typeof usePixelEditor>[0]) {
   return (
     <section className="pixel-editor" aria-label={tr("Pixel editor")}>
       <PixelTools {...model.pixelTools} />
+      <LayerPanel {...model.layerPanel} />
       <PixelCanvas {...model.pixelCanvas} />
       <PixelPalette {...model.pixelPalette} />
     </section>
