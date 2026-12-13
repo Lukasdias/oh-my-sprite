@@ -1,5 +1,6 @@
 """Reference-driven sprite requests and deterministic turntable assembly."""
 import base64
+import re
 from io import BytesIO
 import os
 
@@ -23,7 +24,7 @@ def prompt(view, notes=""):
                 "in a regular 4 column by 2 row turntable. Each figure centered in its own cell. "
                 "Top row: front, front facing screen right, right profile, rear facing right. "
                 "Bottom row: back, rear facing left, left profile, front facing left. "
-                "Rotate head, torso and feet together. Preserve the anatomical side of accessories.")
+                "Use 45 degree increments, never repeat a pose. Rotate head, torso and feet together. Preserve the anatomical side of accessories.")
     elif view in DIRECTIONS[1:]:
         angle = ("front right", "right profile", "back right", "straight back", "back left",
                  "left profile", "front left")[DIRECTIONS.index(view)-1]
@@ -46,13 +47,50 @@ def generate(reference, view, notes):
         response = httpx.post("https://api.openai.com/v1/images/edits",
             headers={"Authorization": "Bearer " + key},
             files={"image": ("reference.png" if mime == "image/png" else "reference.jpg", reference, mime)},
-            data={"model":"gpt-image-1.5", "prompt":prompt(view, notes), "background":"transparent",
-                  "output_format":"png", "size":"1536x1024" if view == "sheet" else "1024x1536"},
+            data={"model":"gpt-image-2.5-flare", "prompt":prompt(view, notes), "background":"transparent",
+                  "quality":"low", "output_format":"png", "size":"1536x1024" if view == "sheet" else "1024x1536"},
             timeout=300)
         response.raise_for_status()
         return base64.b64decode(response.json()["data"][0]["b64_json"], validate=True)
-    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
-        raise ValueError("Image request failed. Check model access, billing and connection before retrying.") from exc
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        error = {}
+        try:
+            error = exc.response.json().get("error", {})
+            code = error.get("code")
+        except (ValueError, AttributeError):
+            code = None
+            error = {}
+        # Provider responses may contain private input. Only show known diagnostics.
+        reason = {
+            "credit_balance_exhausted": "No API credits left. Use My image agent or check API billing.",
+            "insufficient_quota": "API quota exhausted. Check project limits and billing.",
+            "billing_hard_limit_reached": "API spending limit reached. Check billing limits.",
+            "model_not_found": "Image model unavailable to this project.",
+        }.get(code if isinstance(code, str) else None) or {
+            400: "Image request rejected. Check image format and model settings.",
+            401: "API key rejected. Check the key and restart Studio.",
+            403: "Access denied. Check project permissions and model access.",
+            429: "API request limited. Check rate limits and quota.",
+        }.get(status, "Image provider request failed.")
+        if status == 400:
+            param = error.get("param")
+            hints = [v for v in (code,param) if isinstance(v,str)
+                     and re.fullmatch(r"[a-z_][a-z_0-9.]{0,60}",v)]
+            if hints:
+                reason += " (" + ", ".join(hints) + ")"
+            message = str(error.get("message","")).lower()
+            if "does not exist" in message and param == "model":
+                reason = "Modelo indisponivel para este projeto."
+            if "verif" in message and "organization" in message:
+                reason = "Verifique sua organiza??o na plataforma da OpenAI para usar este modelo."
+        raise ValueError(f"OpenAI HTTP {status}: {reason}") from None
+    except httpx.TimeoutException:
+        raise ValueError("OpenAI timed out. Check usage before retrying.") from None
+    except httpx.HTTPError:
+        raise ValueError("Unable to connect to OpenAI. Check your connection.") from None
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise ValueError("No usable image returned. Check usage before retrying.") from None
 
 
 def decode(data):
@@ -74,10 +112,17 @@ def bounds(frame):
     return box
 
 
-def master(data):
+def master(data, *, concept=None):
+    if concept is not None:
+        if len(concept) > studio.LIMIT:
+            raise ValueError("Concept exceeds 20 MiB")
+        with Image.open(BytesIO(concept), formats=("PNG", "JPEG")) as original:
+            if original.width * original.height > 32_000_000 or getattr(original, "n_frames", 1) != 1:
+                raise ValueError("Expected a static concept up to 32 megapixels")
+            original.load()
     frame = decode(data)
     x,y,r,b = bounds(frame)
-    return studio.render(data, name="Approved master", crop=[x,y,r-x,b-y])
+    return studio.render(data, name="Approved master", concept=concept, crop=[x,y,r-x,b-y])
 
 
 def assemble(version, data, view="sheet", previous=None):
@@ -135,7 +180,11 @@ def assemble(version, data, view="sheet", previous=None):
         if not tile.getbbox():
             raise ValueError("Empty direction after sampling")
         atlas.paste(tile,(64*i+(64-tile.width)//2,96-tile.height))
+    if view == "sheet":
+        poses = {atlas.crop((64*i, 0, 64*(i+1), 96)).tobytes() for i in range(1, 8)}
+        if len(poses) == 1:
+            raise ValueError("As sete vistas adicionais são idênticas. Use uma folha com direções diferentes.")
     stream = BytesIO()
     atlas.save(stream,"PNG")
-    result = studio.render(stream.getvalue(),name="Turntable · 8 directions",width=512,height=96)
+    result = studio.render(stream.getvalue(),name="Turntable · 8 directions",width=512,height=96,master_id=version)
     return dict(result, directions=list(DIRECTIONS), warnings=warnings)

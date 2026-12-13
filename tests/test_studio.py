@@ -60,7 +60,9 @@ class Studio(unittest.TestCase):
             (folder/"front.png").write_bytes(encode(front))
             sheet = Image.new("RGBA",(48,32))
             for i in range(8):
-                sheet.paste(front,(12*(i%4),16*(i//4)))
+                pose = front.copy()
+                pose.putpixel((2+i, 5), (0, 0, 0, 0))
+                sheet.paste(pose,(12*(i%4),16*(i//4)))
             (folder/"sheet.png").write_bytes(encode(sheet))
             prompt = await client.call_tool("sprite_prompt",{"view":"sheet"})
             self.assertIn("eight",prompt.content[0].text)

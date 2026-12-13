@@ -1,4 +1,5 @@
 import base64
+import httpx
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -27,7 +28,11 @@ class Turn(unittest.TestCase):
         sheet = Image.new("RGBA",(80,48))
         for i in range(8):
             sheet.paste(self.front,(20*(i%4),24*(i//4)))
+        with self.assertRaisesRegex(ValueError, "idênticas"):
+            turn.assemble(self.master,encode(sheet))
+        sheet.paste("black",(65,30,72,34))
         first = turn.assemble(self.master,encode(sheet))
+        self.assertEqual(studio.history(first["id"])[0]["master_id"],self.master)
         old = turn.decode(studio.read(first["id"]))
         self.assertEqual(old.crop((0,0,64,96)).tobytes(),turn.decode(studio.read(self.master)).tobytes())
         fix = self.front.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
@@ -55,4 +60,44 @@ class Turn(unittest.TestCase):
         with patch.dict(os.environ,OPENAI_API_KEY="test"):
             post.return_value.json.return_value={"data":[{"b64_json":base64.b64encode(b"fixture").decode()}]}
             self.assertEqual(self.client.post(url,headers=headers).content,b"fixture")
+        self.assertEqual(post.call_args.kwargs["data"]["size"],"1536x1024")
+        self.assertIn("4 column by 2 row",post.call_args.kwargs["data"]["prompt"])
+        self.assertEqual(post.call_args.kwargs["data"]["quality"],"low")
+        self.assertEqual(post.call_args.kwargs["data"]["model"],"gpt-image-2.5-flare")
         self.assertEqual(post.call_args.kwargs["files"]["image"][1],encode(self.front))
+
+    @patch("packages.turn.httpx.post")
+    def test_credit_error(self, post):
+        post.return_value = httpx.Response(429, request=httpx.Request("POST","https://example.test"),
+            json={"error":{"code":"credit_balance_exhausted","message":"private input"}})
+        with patch.dict(os.environ,OPENAI_API_KEY="test"):
+            result = self.client.post("/v1/turn/generate", content=encode(self.front),
+                                      headers={"X-OMS-Paid":"confirmed"})
+        self.assertEqual(result.status_code,422)
+        self.assertIn("No API credits",result.json()["detail"])
+        self.assertNotIn("private input",result.text)
+        post.assert_called_once()
+
+    def test_upload_limits(self):
+        oversized = b"x" * (studio.LIMIT + 1)
+        for path in ("/v1/render", "/v1/turn/approve"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.post(path, content=oversized).status_code, 413)
+        self.assertEqual(len(studio.history()), 1)
+
+    def test_unknown_turn_action(self):
+        self.assertEqual(self.client.post("/v1/turn/unknown").status_code, 404)
+
+    def test_linked_concept(self):
+        source = encode(Image.new("RGB",(11,12),"purple"),"JPEG")
+        files = {"concept": ("idea.jpg", source), "drawing": ("draft.png", encode(self.front))}
+        r = self.client.post("/v1/turn/save",files=files)
+        self.assertEqual(r.status_code,200,r.text)
+        saved = r.json()
+        for key,expected in [("concept_id",source),("asset_id",encode(self.front))]:
+            image = self.client.get("/v1/images/"+saved[key]+"?original=true")
+            self.assertEqual(image.content,expected)
+        self.assertEqual(self.client.get("/v1/turn/front/"+saved["id"]).json(),saved)
+        files["concept"] = ("broken.png",b"invalid")
+        self.assertEqual(self.client.post("/v1/turn/save",files=files).status_code,422)
+        self.assertEqual(len(studio.history()),2)

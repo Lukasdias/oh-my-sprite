@@ -6,19 +6,24 @@ import webbrowser
 from pathlib import Path
 
 import uvicorn
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from packages import studio
 from apps.turn_api import router
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+load_dotenv(studio.ROOT / ".env", override=False)
+
+app = FastAPI(max_body_size=studio.LIMIT, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserver"])
 app.include_router(router)
 TOKEN = secrets.token_urlsafe(32)
 WEB = Path(__file__).with_name("web")
+CLIENT = WEB.parent / "studio" / "dist" / "client"
+app.frontend("/assets", directory=CLIENT / "assets", fallback=None, check_dir=False)
 
 
 @app.middleware("http")
@@ -29,15 +34,20 @@ async def guard(request: Request, call_next):
     if request.url.path.startswith("/v1/") and not secrets.compare_digest(
             request.headers.get("authorization", "").encode(), f"Bearer {TOKEN}".encode()):
         return Response(status_code=401)
+    request.state.nonce = secrets.token_urlsafe(20)
     response = await call_next(request)
     response.headers.update({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-                             "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
+                             "Content-Security-Policy": f"default-src 'self'; script-src 'self' 'nonce-{request.state.nonce}'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
     return response
 
 
 @app.get("/")
-def index():
-    return FileResponse(WEB / "turn.html")
+def index(request: Request):
+    page = CLIENT / "_shell.html"
+    if not page.exists():
+        return HTMLResponse("Run Start Studio.cmd to build the studio.", status_code=503)
+    return HTMLResponse(page.read_text(encoding="utf8").replace(
+        "<script", f'<script nonce="{request.state.nonce}"'))
 
 
 @app.get("/turn.js")
@@ -75,11 +85,7 @@ async def render(request: Request, width: int = 64, height: int = 96, colors: in
                  crop: str | None = None):
     if set(request.query_params) - {"width","height","colors","alpha_cutoff","asset_id","name","crop"}:
         raise HTTPException(422, "Unknown setting")
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > studio.LIMIT:
-            raise HTTPException(413, "Image exceeds 20 MiB")
-        body.extend(chunk)
+    body = await request.body()
     try:
         box = None
         if crop:
@@ -87,7 +93,7 @@ async def render(request: Request, width: int = 64, height: int = 96, colors: in
             if len(parts) != 4:
                 raise ValueError("Crop requires x,y,width,height")
             box = [int(v) for v in parts]
-        return await run_in_threadpool(studio.render, bytes(body) or None, name=name,
+        return await run_in_threadpool(studio.render, body or None, name=name,
                                        asset_id=asset_id, width=width, height=height,
                                        colors=colors, alpha_cutoff=alpha_cutoff, crop=box)
     except KeyError:

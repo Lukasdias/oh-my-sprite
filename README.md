@@ -4,23 +4,27 @@ Turn a character concept into a newly drawn master sprite, then optionally build
 
 ## Try it on Windows
 
-1. Install Python 3.11+ (tested on 3.13). Double-click **Start Studio.cmd**. First launch installs dependencies. Keep the console open.
-2. Import concept art. Select **Single sprite** or **360? ? 8 directions**. Describe important colors, gear and anatomical sides in Design notes.
-3. With **My image agent**, copy the prompt and attach the concept to your agent. Return its transparent PNG using **Import master PNG**. Alternatively configure your own paid API key as described below.
-4. Review the candidate, approve it and export the 64?96 front PNG. For eight directions, attach the approved front to the next prompt and import the returned landscape 4?2 PNG. Keep clear margins around each character.
-5. Preview the rotation. Select a non-front direction to replace it, or front to rebuild the set. Export a frame or a horizontal 512?96 strip ordered S, SE, E, NE, N, NW, W, SW.
+1. Install Python 3.11+ and Node.js 22.12+ with npm. Double-click **Start Studio.cmd**. The first launch installs dependencies and builds the interface. Keep the console open.
+2. Choose **Novo sprite** and import a concept. Choose **Só frente** for one sprite or **8 direções** for eight directions. Add optional details.
+3. Open settings to choose **Meu agente** or **OpenAI API**. For manual use, choose **Copiar instruções**, attach the reference to your own image agent and import the returned transparent PNG. Paid requests require confirmation.
+4. Choose **Aprovar e criar sprite** for a single view. For a paid rotation choose **Aprovar e gerar 8 vistas** and confirm the second image charge. For manual rotation use the approved front as the reference and import a landscape sheet with four columns and two rows and clear margins around each figure.
+5. Play the rotation and inspect each direction. Choose **Exportar** to download a single 64×96 frame or a 512×96 strip ordered S, SE, E, NE, N, NW, W, SW.
 
-The studio replaces the sheet's first cell with the approved front. Other views snap to its palette and baseline. Inspect the result for drift, reversed accessories or incorrect poses. The preview cycles eight drawings. There is no 3D geometry or automatic semantic validation. Revisions are saved locally in Pixel converter history. The active approval session resets on reload.
+The approved front replaces the first cell. Other views use its palette and baseline. Check poses, asymmetric accessories and clothing by eye. This is an eight-frame preview. History stores approved outputs locally. New approvals save the concept and redraw too. Use the step bar to revisit them. Choose Novo sprite to work in another tab while generation runs. Confirmed image jobs run one at a time within the page. Drafts, notes and queued work are lost on refresh. Check provider usage before retrying an interrupted request. Older sheets without a recorded master can still be previewed and exported.
 
 ### Optional paid generation
 
-Set OPENAI_API_KEY in the server process environment before launching. Choose OpenAI API and confirm each request. The server sends the concept for the master, or the original approved redraw for additional views, with your design notes to the [OpenAI Images API](https://developers.openai.com/api/docs/guides/image-generation). This adapter uses gpt-image-1.5 with transparent PNG output. It requires separate billing and model access. The provider contract has mock coverage only. No credentials are needed for manual agent handoff or local processing.
+Set OPENAI_API_KEY in the server environment or in the ignored .env file at the repository root. Restart the studio after a change. The process environment takes precedence. Confirming sends the reference and notes to the [OpenAI Images API](https://developers.openai.com/api/docs/guides/image-generation) for one low-quality transparent PNG using gpt-image-2.5-flare. API billing is separate. This model configuration has mock coverage only. Paid requests are never retried automatically.
+
+### Interface development
+
+The editor uses TanStack Start in SPA mode, TanStack Router, TanStack Query, Tailwind CSS, Motion springs and clsx. FastAPI serves the built client and API from the same loopback port. In apps/studio run npm ci, npm run build and npm run check. Rebuild after source changes. The launcher builds only when the shell is missing.
 
 ### Local examples
 
-Optionally place concept.png, master.png and sheet.png under data/demo. Restart and choose **Load local example**. This pre-generated shortcut skips review and never calls a provider. The folder is ignored by Git. Run the optional browser test with Playwright and Chrome using python -m tests.turn_smoke. The test saves versions and writes exports under outputs.
+Optionally place concept.png, master.png and sheet.png under data/demo. Choose **Abrir exemplo** to load those pre-generated images locally. The folder is ignored by Git. The optional Chrome integration test (python -m tests.turn_smoke) uses a temporary database and a synthetic fixture when no demo exists. Keep test exports under ignored outputs.
 
-[Studio, API, storage and MCP setup](docs/mvp.md) ? [Product plan](docs/product.md) ? [Architecture proposal](docs/architecture.md)
+[Studio, API, storage and MCP setup](docs/mvp.md) · [Product plan](docs/product.md) · [Architecture proposal](docs/architecture.md)
 
 ## Pixel converter
 

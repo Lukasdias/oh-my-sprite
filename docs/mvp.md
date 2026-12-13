@@ -1,6 +1,6 @@
 # Implemented MVP contract
 
-The first release runs a local browser studio. The longer-term architecture in architecture.md remains a proposal. The FastAPI service and stdio MCP server call packages/studio.py directly. Neither needs the other running. One SQLite transaction saves the original and processed PNG after successful synchronous conversion. This version has one shared workspace, no background job queue and no project isolation.
+The first release runs a local browser studio. The longer-term architecture in architecture.md remains a proposal. The FastAPI service and stdio MCP server call packages/studio.py directly. Neither needs the other running. One SQLite transaction saves the original and processed PNG after successful synchronous conversion. This version has one shared workspace, a page-local TanStack Query queue for confirmed generations, no durable server queue and no project isolation.
 
 ## Character workflow
 

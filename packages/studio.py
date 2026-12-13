@@ -30,7 +30,7 @@ def db():
     return connection
 
 
-def render(data=None, *, name="Artwork", asset_id=None, **options):
+def render(data=None, *, name="Artwork", asset_id=None, master_id=None, concept=None, **options):
     if asset_id is not None:
         if data is not None:
             raise ValueError("Choose one source")
@@ -42,8 +42,14 @@ def render(data=None, *, name="Artwork", asset_id=None, **options):
     except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
         raise ValueError("Cannot decode image. Choose a valid static PNG or JPEG.") from exc
 
+    if master_id:
+        report["master_id"] = master_id
     version = uuid4().hex
     with closing(db()) as con, con:
+        if concept is not None:
+            report["concept_id"] = uuid4().hex
+            con.execute("INSERT INTO assets VALUES (?,?,?)",
+                        (report["concept_id"], "Concept", concept))
         if asset_id is None:
             asset_id = uuid4().hex
             con.execute("INSERT INTO assets VALUES (?,?,?)",

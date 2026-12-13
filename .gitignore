@@ -12,3 +12,5 @@ outputs/
 node_modules/
 target/
 dist/
+.tanstack/
+.output/
