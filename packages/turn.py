@@ -4,6 +4,7 @@ import re
 from io import BytesIO
 import os
 
+import httpx
 import openai
 from PIL import Image
 
@@ -37,19 +38,66 @@ def prompt(view, notes=""):
 
 
 def generate(reference, view, notes):
-    key = os.getenv("OPENAI_API_KEY")
+    return edit(reference, prompt(view, notes), "1536x1024" if view == "sheet" else "1024x1536")
+
+
+def image_provider():
+    name = os.getenv("OMS_IMAGE_PROVIDER", "openai").strip().lower()
+    variable = {"openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}.get(name)
+    return name, os.getenv(variable, "").strip() if variable else ""
+
+
+def gemini_edit(key, reference, mime, instructions, size):
+    payload = {
+        "model": "gemini-nano-banana-3",
+        "input": [
+            {"type": "image", "mime_type": mime, "data": base64.b64encode(reference).decode("ascii")},
+            {"type": "text", "text": instructions},
+        ],
+        "response_format": {
+            "type": "image", "background": "transparent", "mime_type": "image/png",
+            "aspect_ratio": "3:2" if size == "1536x1024" else "2:3",
+        },
+    }
+    try:
+        response = httpx.post(
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            headers={"x-goog-api-key": key, "Api-Revision": "2026-05-20"},
+            json=payload, timeout=300, follow_redirects=False,
+        )
+        response.raise_for_status()
+        data = next(part["data"] for step in response.json()["steps"]
+                    if step["type"] == "model_output" for part in step["content"]
+                    if part["type"] == "image")
+        png = base64.b64decode(data, validate=True)
+        bounds(decode(png))
+        return png
+    except httpx.HTTPStatusError as exc:
+        raise ValueError(f"Gemini HTTP {exc.response.status_code}: Image request rejected.") from None
+    except httpx.TimeoutException:
+        raise ValueError("Gemini timed out. Check usage before retrying.") from None
+    except httpx.HTTPError:
+        raise ValueError("Unable to connect to Gemini.") from None
+    except (AttributeError, KeyError, StopIteration, TypeError, ValueError, OSError, Image.DecompressionBombError):
+        raise ValueError("Gemini did not return a valid transparent PNG.") from None
+
+
+def edit(reference, instructions, size):
+    name, key = image_provider()
     if not key:
-        raise ValueError("No API key configured. Use the agent workflow or set OPENAI_API_KEY and restart.")
+        raise ValueError("Check OMS_IMAGE_PROVIDER and the selected API key in .env, then restart.")
     mime = "image/png" if reference.startswith(b"\x89PNG") else "image/jpeg"
     if mime == "image/jpeg" and not reference.startswith(b"\xff\xd8"):
         raise ValueError("Expected a PNG or JPEG reference")
+    if name == "gemini":
+        return gemini_edit(key, reference, mime, instructions, size)
     try:
         with openai.OpenAI(api_key=key, base_url="https://api.openai.com/v1",
                            max_retries=0, timeout=300) as client:
             response = client.images.edit(
                 image=("reference.png" if mime == "image/png" else "reference.jpg", reference, mime),
-                model="gpt-image-2.5-flare", prompt=prompt(view, notes), background="transparent",
-                quality="low", output_format="png", size="1536x1024" if view == "sheet" else "1024x1536")
+                model="gpt-image-2.5-flare", prompt=instructions, background="transparent",
+                quality="low", output_format="png", size=size)
         return base64.b64decode(response.data[0].b64_json, validate=True)
     except openai.APIStatusError as exc:
         status = exc.status_code
@@ -57,7 +105,7 @@ def generate(reference, view, notes):
         code = error.get("code")
         # Provider responses may contain private input. Only show known diagnostics.
         reason = {
-            "credit_balance_exhausted": "No API credits left. Use My image agent or check API billing.",
+            "credit_balance_exhausted": "No API credits left. Check API billing.",
             "insufficient_quota": "API quota exhausted. Check project limits and billing.",
             "billing_hard_limit_reached": "API spending limit reached. Check billing limits.",
             "model_not_found": "Image model unavailable to this project.",
@@ -106,7 +154,7 @@ def bounds(frame):
     return box
 
 
-def master(data, *, concept=None):
+def master(data, *, concept=None, parent_id=None):
     if concept is not None:
         if len(concept) > studio.LIMIT:
             raise ValueError("Concept exceeds 20 MiB")
@@ -116,7 +164,7 @@ def master(data, *, concept=None):
             original.load()
     frame = decode(data)
     x,y,r,b = bounds(frame)
-    return studio.render(data, name="Approved master", concept=concept, crop=[x,y,r-x,b-y])
+    return studio.render(data, name="Approved master", concept=concept, parent_id=parent_id, crop=[x,y,r-x,b-y])
 
 
 def assemble(version, data, view="sheet", previous=None):
@@ -180,5 +228,6 @@ def assemble(version, data, view="sheet", previous=None):
             raise ValueError("As sete vistas adicionais são idênticas. Use uma folha com direções diferentes.")
     stream = BytesIO()
     atlas.save(stream,"PNG")
-    result = studio.render(stream.getvalue(),name="Turntable · 8 directions",width=512,height=96,master_id=version)
+    result = studio.render(stream.getvalue(),name="Turntable · 8 directions",width=512,height=96,master_id=version,
+                         parent_id=previous if previous and previous != version else None)
     return dict(result, directions=list(DIRECTIONS), warnings=warnings)

@@ -19,10 +19,7 @@ figure,aside{background:#191c22;border:1px solid var(--edge);border-radius:14px;
 <label>Alpha cutoff<input required type="number" min="1" max="255" name="alpha_cutoff" value="128"></label>
 <label>Crop · optional<input name="crop" placeholder="x, y, width, height" autocomplete="off"></label>
 <button class="primary" id="convert" disabled>Convert sprite</button></form><p role="status" id="status">Import a redraw or try the sample. Conversion runs locally.</p></aside></div>
-<details style="margin-top:18px"><summary style="cursor:pointer">Working from concept art? Use an image agent</summary>
-<p>Import your concept first. Copy the prompt and attach the concept in your image agent. Pin the concept here, then import the returned transparent PNG and convert it. Pinning lasts until you reload.</p>
-<div class="tools"><button id="pin" disabled>Pin concept</button><button id="prompt">Copy redraw prompt</button></div>
-<p id="agentNote" role="status"></p></details>
+<div class="tools"><button id="pin" disabled>Pin concept</button></div>
 <section><div class="row"><h2>Recent versions</h2><button id="refresh">Refresh</button></div><div id="history"></div></section></main>
 <footer>Local conversion only · Use a transparent redraw for best results. Original files stay unchanged.</footer>
 <script src="/studio.js"></script></body></html>

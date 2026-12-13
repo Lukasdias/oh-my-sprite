@@ -1,4 +1,3 @@
-import os
 from contextlib import contextmanager
 from typing import Annotated, Any
 
@@ -15,7 +14,7 @@ router = APIRouter(prefix="/v1/turn", tags=["sprites"], max_body_size=studio.LIM
 def options() -> dict[str, bool]:
     return {"demo":all((studio.DATA/"demo"/(name+".png")).is_file()
                        for name in ("concept","master","sheet")),
-            "provider":bool(os.getenv("OPENAI_API_KEY"))}
+            "provider":bool(turn.image_provider()[1])}
 
 
 @router.get("/demo/{name}")
@@ -86,13 +85,13 @@ def assemble(
         return turn.assemble(master, body, view, previous)
 
 @router.post("/save", max_body_size=2 * studio.LIMIT + 65536)
-def save(concept: UploadFile, drawing: UploadFile) -> dict[str, Any]:
+def save(concept: UploadFile, drawing: UploadFile, parent: str = "") -> dict[str, Any]:
     """Store the concept, redraw and processed front as one local transaction."""
     if any(image.size is not None and image.size > studio.LIMIT for image in (concept, drawing)):
         raise HTTPException(413, "Maximum size is 20 MiB per image")
     with image_errors():
         return turn.master(drawing.file.read(studio.LIMIT + 1),
-                           concept=concept.file.read(studio.LIMIT + 1))
+                           concept=concept.file.read(studio.LIMIT + 1), parent_id=parent)
 
 
 @router.get("/front/{version}")

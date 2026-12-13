@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 export type Version = {
   id: string;
   asset_id: string;
@@ -7,45 +8,38 @@ export type Version = {
   created: string;
   output_sha256: string;
   master_id?: string;
+  parent_id?: string;
   concept_id?: string;
   warnings?: string[];
 };
-export const angles = [
-  "Frente",
-  "Frente direita",
-  "Direita",
-  "Costas à direita",
-  "Costas",
-  "Costas à esquerda",
-  "Esquerda",
-  "Frente esquerda",
+export const angles = () => [
+  tr("Front"),
+  tr("Front right"),
+  tr("Right"),
+  tr("Back right"),
+  tr("Back"),
+  tr("Back left"),
+  tr("Left"),
+  tr("Front left"),
 ];
 export const codes = ["S", "SE", "E", "NE", "N", "NW", "W", "SW"];
-export const labels = [
-  "Frente",
-  "Dir. ¾",
-  "Direita",
-  "Dir. trás",
-  "Costas",
-  "Esq. trás",
-  "Esquerda",
-  "Esq. ¾",
+export const labels = () => [
+  tr("Front"),
+  tr("Right ¾"),
+  tr("Right"),
+  tr("Rear right"),
+  tr("Back"),
+  tr("Rear left"),
+  tr("Left"),
+  tr("Left ¾"),
 ];
-export function auth() {
-  const token = location.hash.slice(1);
-  if (token) {
-    sessionStorage.setItem("oms", token);
-    history.replaceState(history.state, "", location.pathname);
-  }
-  return sessionStorage.getItem("oms");
-}
 export async function request<T>(
   path: string,
   body?: Blob | FormData,
   paid = false,
   signal?: AbortSignal,
 ): Promise<T> {
-  const headers: Record<string, string> = { Authorization: "Bearer " + auth() };
+  const headers: Record<string, string> = {};
   if (paid) headers["X-OMS-Paid"] = "confirmed";
   const res = await fetch("/v1/" + path, {
     method: body ? "POST" : "GET",
@@ -55,31 +49,27 @@ export async function request<T>(
   });
   if (!res.ok) {
     const detail = String((await res.json().catch(() => ({}))).detail || "");
-    if (res.status === 413) throw Error("Cada imagem pode ter até 20 MB.");
+    if (res.status === 413) throw Error(tr("Each image can be up to 20 MB."));
     if (
       detail.includes("valid transparent PNG") ||
       detail.includes("PNG exceeds")
     )
-      throw Error("Escolha um desenho PNG com fundo transparente.");
-    if (res.status === 401)
-      throw Error("Abra o link do Studio pelo iniciador novamente.");
+      throw Error(tr("Choose a PNG drawing with a transparent background."));
     if (detail.includes("No API credits"))
-      throw Error("Os créditos da API acabaram. Confira o saldo na OpenAI.");
+      throw Error(tr("No API credits left. Check your billing balance."));
     if (detail.includes("transparent") || detail.includes("Empty"))
       throw Error(
-        "Escolha um PNG transparente com espaço ao redor do personagem.",
+        tr("Choose a transparent PNG with space around the character."),
       );
+    if (detail.includes("Uneven animation grid"))
+      throw Error(tr("Each cell must have the same width and height."));
     if (detail.includes("landscape"))
-      throw Error(
-        "A imagem precisa ter 4 colunas e 2 linhas do mesmo tamanho.",
-      );
+      throw Error(tr("The image needs 4 equal columns and 2 equal rows."));
     if (detail.includes("API key"))
-      throw Error("Verifique a chave da API e reinicie o Studio.");
+      throw Error(tr("Check the API key and restart Studio."));
     if (detail.includes("timeout") || detail.includes("timed out"))
-      throw Error(
-        "A geração demorou demais. Confira o uso antes de tentar outra vez.",
-      );
-    throw Error(detail || "Não foi possível concluir. Verifique a conexão.");
+      throw Error(tr("Generation timed out. Check usage before trying again."));
+    throw Error(detail || tr("Could not finish. Check your connection."));
   }
   return res.headers.get("Content-Type")?.startsWith("image/")
     ? ((await res.blob()) as T)
@@ -127,8 +117,8 @@ export function isSheet(v: Version) {
 }
 export function title(v: Version) {
   return isSheet(v)
-    ? "Giro completo"
+    ? tr("Full turn")
     : v.name === "Approved master"
-      ? "Vista frontal"
+      ? tr("Front view")
       : v.name;
 }

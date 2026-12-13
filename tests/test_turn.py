@@ -1,4 +1,5 @@
 import base64
+import httpx as gemini_http
 import httpx2 as httpx
 import os
 from pathlib import Path
@@ -9,7 +10,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from apps.api import app, TOKEN
+from apps.api import app
 from packages import studio, turn
 from tests.test_pixel import encode
 
@@ -18,7 +19,7 @@ class Turn(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(TemporaryDirectory())
         self.enterContext(patch.object(studio,"DATA",Path(folder)))
-        self.client = TestClient(app, headers={"Authorization":"Bearer "+TOKEN})
+        self.client = TestClient(app)
         self.front = Image.new("RGBA",(20,24))
         self.front.paste("orange",(4,2,16,22))
         self.front.paste("black",(6,5,9,8))
@@ -54,10 +55,10 @@ class Turn(unittest.TestCase):
         url="/v1/turn/generate?view=sheet&master="+self.master
         self.assertEqual(self.client.post(url).status_code,403)
         headers={"X-OMS-Paid":"confirmed"}
-        with patch.dict(os.environ,OPENAI_API_KEY=""):
+        with patch.dict(os.environ,OMS_IMAGE_PROVIDER="openai",OPENAI_API_KEY=""):
             self.assertEqual(self.client.post(url,headers=headers).status_code,422)
         post.assert_not_called()
-        with patch.dict(os.environ,OPENAI_API_KEY="test"):
+        with patch.dict(os.environ,OMS_IMAGE_PROVIDER="openai",OPENAI_API_KEY="test"):
             post.return_value=httpx.Response(200,json={"data":[{"b64_json":base64.b64encode(b"fixture").decode()}]})
             self.assertEqual(self.client.post(url,headers=headers).content,b"fixture")
         post.assert_called_once()
@@ -73,13 +74,59 @@ class Turn(unittest.TestCase):
     def test_credit_error(self, post):
         post.return_value = httpx.Response(429, request=httpx.Request("POST","https://example.test"),
             json={"error":{"code":"credit_balance_exhausted","message":"private input"}})
-        with patch.dict(os.environ,OPENAI_API_KEY="test"):
+        with patch.dict(os.environ,OMS_IMAGE_PROVIDER="openai",OPENAI_API_KEY="test"):
             result = self.client.post("/v1/turn/generate", content=encode(self.front),
                                       headers={"X-OMS-Paid":"confirmed"})
         self.assertEqual(result.status_code,422)
         self.assertIn("No API credits",result.json()["detail"])
         self.assertNotIn("private input",result.text)
         post.assert_called_once()
+
+    @patch("packages.turn.openai.OpenAI")
+    @patch("packages.turn.httpx.post")
+    def test_provider_selection(self, google, openai):
+        headers = {"X-OMS-Paid": "confirmed"}
+        path = "/v1/turn/generate"
+        image = encode(self.front)
+        for name, first, second in (
+            ("openai", " ", "unused"), ("gemini", "unused", ""),
+            ("unknown", "unused", "unused"),
+        ):
+            with patch.dict(os.environ, OMS_IMAGE_PROVIDER=name,
+                            OPENAI_API_KEY=first, GEMINI_API_KEY=second):
+                self.assertFalse(self.client.get("/v1/turn/options").json()["provider"])
+                self.assertEqual(self.client.post(path, content=image, headers=headers).status_code, 422)
+        google.assert_not_called()
+        openai.assert_not_called()
+        with patch.dict(os.environ, OMS_IMAGE_PROVIDER="gemini",
+                        OPENAI_API_KEY="unused", GEMINI_API_KEY="fake-google"):
+            options = self.client.get("/v1/turn/options")
+            self.assertTrue(options.json()["provider"])
+            self.assertNotIn("fake-google", options.text)
+            self.assertEqual(self.client.post(path, content=image).status_code, 403)
+            google.assert_not_called()
+            request = gemini_http.Request("POST", "https://example.test")
+            google.return_value = gemini_http.Response(200, request=request, json={
+                "steps": [{"type": "model_output", "content": [
+                    {"type": "image", "data": base64.b64encode(image).decode()}]}]})
+            self.assertEqual(self.client.post(path, content=image, headers=headers).content, image)
+            google.assert_called_once()
+            args, kwargs = google.call_args
+            self.assertEqual(args[0], "https://generativelanguage.googleapis.com/v1beta/interactions")
+            self.assertEqual(kwargs["headers"]["x-goog-api-key"], "fake-google")
+            payload = kwargs["json"]
+            self.assertEqual(payload["model"], "gemini-nano-banana-3")
+            self.assertEqual(base64.b64decode(payload["input"][0]["data"]), image)
+            self.assertEqual(payload["response_format"]["background"], "transparent")
+            self.assertEqual(payload["response_format"]["aspect_ratio"], "2:3")
+            google.return_value = gemini_http.Response(429, request=request, text="private response")
+            result = self.client.post(f"/v1/animations/generate?source={self.master}&action=run&direction=S",
+                                      headers=headers)
+            self.assertEqual(result.status_code, 422)
+            self.assertNotIn("private response", result.text)
+            self.assertEqual(google.call_args.kwargs["json"]["response_format"]["aspect_ratio"], "3:2")
+            self.assertEqual(google.call_count, 2)
+            openai.assert_not_called()
 
     def test_upload_limits(self):
         oversized = b"x" * (studio.LIMIT + 1)

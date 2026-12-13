@@ -14,13 +14,15 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from packages import studio
 from apps.turn_api import router
+from apps.animation_api import animations
 
 load_dotenv(studio.ROOT / ".env", override=False)
 
 app = FastAPI(max_body_size=studio.LIMIT, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserver"])
 app.include_router(router)
-TOKEN = secrets.token_urlsafe(32)
+app.include_router(animations)
+
 WEB = Path(__file__).with_name("web")
 CLIENT = WEB.parent / "studio" / "dist" / "client"
 app.frontend("/assets", directory=CLIENT / "assets", fallback=None, check_dir=False)
@@ -31,13 +33,12 @@ async def guard(request: Request, call_next):
     origin = request.headers.get("origin")
     if origin and origin != "http://" + request.headers["host"]:
         return Response(status_code=403)
-    if request.url.path.startswith("/v1/") and not secrets.compare_digest(
-            request.headers.get("authorization", "").encode(), f"Bearer {TOKEN}".encode()):
-        return Response(status_code=401)
+    if request.url.path.startswith("/v1/") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return Response(status_code=403)
     request.state.nonce = secrets.token_urlsafe(20)
     response = await call_next(request)
     response.headers.update({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-                             "Content-Security-Policy": f"default-src 'self'; script-src 'self' 'nonce-{request.state.nonce}'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
+                             "Content-Security-Policy": f"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'nonce-{request.state.nonce}'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
     return response
 
 
@@ -66,8 +67,10 @@ def javascript():
 
 
 @app.get("/v1/versions")
-def versions():
-    return studio.history()
+def versions(limit: int = 50):
+    if limit < 1:
+        raise HTTPException(422, "Invalid history limit")
+    return studio.history(limit=limit)
 
 
 @app.get("/v1/images/{key}")
@@ -106,8 +109,8 @@ if __name__ == "__main__":
     sock = socket.socket()
     container = os.getenv("OMS_CONTAINER") == "1"
     sock.bind(("0.0.0.0", 8765) if container else ("127.0.0.1", 0))
-    url = f"http://127.0.0.1:{sock.getsockname()[1]}/#{TOKEN}"
-    print("Private studio link (keep local):", url, flush=True)
+    url = f"http://127.0.0.1:{sock.getsockname()[1]}/"
+    print("Local Studio:", url, flush=True)
     if not container and not os.getenv("OMS_NO_BROWSER"):
         threading.Timer(1, webbrowser.open, args=(url,)).start()
     uvicorn.Server(uvicorn.Config(app, access_log=False)).run(sockets=[sock])

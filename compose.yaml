@@ -1,10 +1,22 @@
 services:
   studio:
     build: .
+    develop:
+      watch:
+        - action: rebuild
+          path: ./apps/studio
+          ignore:
+            - node_modules/
+            - dist/
+            - .tanstack/
+            - .output/
+            - brand/
     image: oh-my-sprite:local
     environment:
       OMS_CONTAINER: "1"
+      OMS_IMAGE_PROVIDER: ${OMS_IMAGE_PROVIDER-openai}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports:
       - "127.0.0.1:8765:8765"
     volumes:

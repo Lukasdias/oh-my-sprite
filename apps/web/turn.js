@@ -1,18 +1,16 @@
 const $=id=>document.getElementById(id)
-const token=location.hash.slice(1)||sessionStorage.getItem('oms')
-if(token)sessionStorage.setItem('oms',token)
 history.replaceState(null,'','/')
 const names=['Front','Front right','Right','Back right','Back','Back left','Left','Front left']
 const codes=['S','SE','E','NE','N','NW','W','SW']
 let concept,draft,master,atlas,bitmap,index=0,timer,busy=false,paid=false
 const say=(text,error=false)=>{$('status').textContent=text;$('status').className=error?'error':''}
 async function api(path,body,cloud=false){
-  const headers={Authorization:'Bearer '+token}
+  const headers={}
   if(cloud)headers['X-OMS-Paid']='confirmed'
   const r=await fetch('/v1/'+path,{headers,method:body?'POST':'GET',body})
   if(!r.ok){
     const err=await r.json().catch(()=>({}))
-    throw Error(r.status===401?'Open the private link from your launcher.':err.detail||'Request failed')
+    throw Error(err.detail||'Request failed')
   }
   return r.headers.get('content-type').startsWith('image/')?r.blob():r.json()
 }
@@ -20,15 +18,13 @@ function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ Play'
 function full(){return $('mode').value==='eight'}
 function view(){return !master?'master':atlas&&index?codes[index]:'sheet'}
 function controls(){
-  const cloud=$('provider').value==='cloud', target=view(), done=master&&!full()
+  const target=view(), done=master&&!full()
   const label=target==='sheet'?'4 × 2 sheet':target==='master'?'master':names[index]
-  $('generate').textContent=cloud?'Generate '+label:'Copy '+label+' prompt'
+  $('generate').textContent='Generate '+label
   $('upload').textContent='Import '+label+' PNG'
-  $('help').textContent=done?'Your master is ready. Export a frame or select 360°.':cloud?
-    (paid?'Each request sends the reference and notes to OpenAI and incurs a separate API charge.':'Set OPENAI_API_KEY in the launcher environment and restart.'):
-    master?'Attach your approved master to the prompt in your image agent. Import its transparent PNG.':'Attach the concept to the copied prompt in your image agent. Import the new transparent drawing.'
+  $('help').textContent=done?'Your master is ready. Export a frame or select 360°.':paid?'Generation uses the configured image service and incurs one API charge.':'Configure the image API key in .env and restart Studio.'
   $('generate').hidden=$('upload').hidden=!!done
-  $('generate').disabled=busy||!concept||(cloud&&!paid)
+  $('generate').disabled=busy||!concept||!paid
   $('upload').disabled=busy||!concept
   $('approve').hidden=!!master
   $('approve').disabled=busy||!draft
@@ -36,7 +32,7 @@ function controls(){
   $('png').disabled=busy||!master
   $('sheet').disabled=busy||!atlas||!full()
   for(const id of ['next','prev','play'])$(id).disabled=busy||!atlas||!full()
-  for(const id of ['demo','mode','choose','provider','reset'])$(id).disabled=busy
+  for(const id of ['demo','mode','choose','reset'])$(id).disabled=busy
   $('strip').hidden=!full()
   $('phase').textContent=atlas&&full()?'Turntable':'Master sprite'
 }
@@ -52,7 +48,7 @@ function put(id,blob){
 function reset(){
   master=atlas=draft=null;index=0;bitmap?.close();bitmap=null
   $('strip').replaceChildren();$('frame').hidden=true;$('waiting').hidden=false
-  $('angle').textContent='Front';put('draft',null);$('prompt').hidden=true
+  $('angle').textContent='Front';put('draft',null)
 }
 function load(blob,name){
   if(blob.size>20971520||!['image/png','image/jpeg'].includes(blob.type))throw Error('Choose a PNG or JPEG up to 20 MiB.')
@@ -108,16 +104,11 @@ $('choose').onclick=()=>choose(true)
 $('upload').onclick=()=>choose(false)
 $('approve').onclick=()=>run(approve)
 $('reset').onclick=()=>run(()=>{reset();say('Choose a new master.')})
-$('provider').onchange=controls
+
 $('mode').onchange=()=>{stop();if(master)select(0);controls()}
 $('generate').onclick=()=>run(async()=>{
   const q=new URLSearchParams({view:view(),notes:$('notes').value,master:master?.id||''})
-  if($('provider').value==='agent'){
-    const {prompt}=await api('turn/prompt?'+q)
-    $('prompt').value=prompt;$('prompt').hidden=false
-    try{await navigator.clipboard.writeText(prompt);say('Prompt copied. Attach the reference in your image agent.')}
-    catch{say('Copy the prompt below and attach the reference in your image agent.')}
-  }else if(confirm('Send '+(master?'the approved master':'the concept')+' and design notes to OpenAI for one paid image request?')){
+  if(confirm('Send '+(master?'the approved master':'the concept')+' and design notes to the configured image service for one paid image request?')){
     say('Generating artwork… Keep this tab open.')
     await receive(await api('turn/generate?'+q,master?new Blob([]):concept,true))
   }

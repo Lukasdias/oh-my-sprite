@@ -1,3 +1,6 @@
+import { Spinner } from "./Spinner";
+import { useTranslation } from "react-i18next";
+import { tr } from "./i18n";
 import { useState, useRef, useEffect, type ComponentType } from "react";
 import {
   useMutationState,
@@ -16,8 +19,6 @@ export type EditorProps = {
   add: (file: File) => void;
   browse: (v: Version) => void;
   report: (s: string) => void;
-  provider?: number;
-  choose: (p: number) => void;
 };
 const jobs = ["studio", "job"] as const;
 
@@ -42,14 +43,15 @@ export function useJobs(id: number, onError: (e: Error) => void) {
     remote,
     status: current.isPending
       ? current.isPaused
-        ? "Na fila"
+        ? tr("Queued")
         : current.variables.label
       : "",
   };
 }
 export function Workspace({ Editor }: { Editor: ComponentType<EditorProps> }) {
+  useTranslation();
   const [tabs, set] = useState<Tab[]>([{ id: 0 }]);
-  const [provider, choose] = useState<number>();
+
   const [active, select] = useState(0);
   const counter = useRef(0);
   const pending = useMutationState({
@@ -57,8 +59,14 @@ export function Workspace({ Editor }: { Editor: ComponentType<EditorProps> }) {
     select: (m) => ({
       id: m.options.mutationKey?.[2],
       status: m.state.isPaused
-        ? "Na fila"
-        : (m.state.variables as { label: string }).label,
+        ? tr("Queued")
+        : m.options.mutationKey?.[3] === "animation"
+          ? m.state.variables === "generate"
+            ? tr("Generating animation")
+            : m.state.variables === "save"
+              ? tr("Saving version")
+              : tr("Importing sheet")
+          : (m.state.variables as { label: string }).label,
     }),
   });
   useEffect(() => {
@@ -94,12 +102,12 @@ export function Workspace({ Editor }: { Editor: ComponentType<EditorProps> }) {
   return (
     <div className="workspace">
       {tabs.length > 1 && (
-        <nav className="projects" aria-label="Sprites abertos" ref={bar}>
+        <nav className="projects" aria-label={tr("Open sprites")} ref={bar}>
           {tabs.map((t) => {
             const task = pending.find((p) => p.id === t.id);
             const name = t.version
               ? title(t.version)
-              : (t.file?.name ?? "Início");
+              : (t.file?.name ?? tr("Home"));
             return (
               <div key={t.id}>
                 <button
@@ -107,11 +115,14 @@ export function Workspace({ Editor }: { Editor: ComponentType<EditorProps> }) {
                   onClick={() => select(t.id)}
                 >
                   <span className="truncate">{name}</span>
-                  <small aria-live="polite">{task?.status ?? t.status}</small>
+                  <small aria-live="polite">
+                    {task && <Spinner />}
+                    {task?.status ?? t.status}
+                  </small>
                 </button>
                 {t.id !== 0 && !task && (
                   <button
-                    aria-label={"Fechar " + name}
+                    aria-label={tr("Close") + " " + name}
                     onClick={() => {
                       if (active === t.id) select(tabs[tabs.indexOf(t) - 1].id);
                       set((old) => old.filter((x) => x.id !== t.id));
@@ -132,8 +143,7 @@ export function Workspace({ Editor }: { Editor: ComponentType<EditorProps> }) {
           visible={active === tab.id}
           add={add}
           browse={browse}
-          provider={provider}
-          choose={choose}
+
           report={(status) =>
             set((old) =>
               old.map((t) => (t.id === tab.id ? { ...t, status } : t)),
@@ -148,7 +158,9 @@ export function Progress({ label }: { label: string }) {
   const reduced = useReducedMotion();
   return (
     <div className="veil" role="status">
-      {label}…
+      <span className="loading-line">
+        <Spinner /> {label}…
+      </span>
       <div className="track">
         <motion.div
           animate={reduced ? {} : { x: ["0%", "200%"] }}

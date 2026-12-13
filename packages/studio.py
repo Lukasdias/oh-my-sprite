@@ -26,11 +26,17 @@ def db():
             id TEXT PRIMARY KEY, asset TEXT NOT NULL, settings TEXT NOT NULL,
             png BLOB NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS clips (
+            id TEXT PRIMARY KEY, source TEXT NOT NULL, parent TEXT,
+            action TEXT NOT NULL, direction TEXT NOT NULL, fps INTEGER NOT NULL,
+            png BLOB NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS clip_source ON clips(source);
     """)
     return connection
 
 
-def render(data=None, *, name="Artwork", asset_id=None, master_id=None, concept=None, **options):
+def render(data=None, *, name="Artwork", asset_id=None, master_id=None, concept=None, parent_id=None, **options):
     if asset_id is not None:
         if data is not None:
             raise ValueError("Choose one source")
@@ -42,6 +48,13 @@ def render(data=None, *, name="Artwork", asset_id=None, master_id=None, concept=
     except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
         raise ValueError("Cannot decode image. Choose a valid static PNG or JPEG.") from exc
 
+    if parent_id:
+        parent = history(parent_id)[0]
+        if (parent["width"], parent["height"], parent["name"]) != (report["width"], report["height"], name):
+            raise ValueError("Incompatible sprite revision")
+        if master_id and parent.get("master_id") not in (None, master_id):
+            raise ValueError("Different approved front")
+        report["parent_id"] = parent_id
     if master_id:
         report["master_id"] = master_id
     version = uuid4().hex
@@ -59,14 +72,14 @@ def render(data=None, *, name="Artwork", asset_id=None, master_id=None, concept=
     return history(version)[0]
 
 
-def history(version=None):
+def history(version=None, limit=50):
     query = """SELECT v.id,v.asset AS asset_id,a.name,v.settings,v.created
                FROM versions v JOIN assets a ON a.id=v.asset"""
     if version:
         query += " WHERE v.id=?"
     with closing(db()) as con:
-        rows = con.execute(query + " ORDER BY v.rowid DESC LIMIT 50",
-                           (version,) if version else ()).fetchall()
+        rows = con.execute(query + " ORDER BY v.rowid DESC LIMIT ?",
+                           (version, 1) if version else (limit,)).fetchall()
     return [dict(id=r["id"], asset_id=r["asset_id"], name=r["name"],
                  created=r["created"], **json.loads(r["settings"])) for r in rows]
 

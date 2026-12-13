@@ -1,4 +1,24 @@
 {
+  "ACCESS-01": {
+    "status": "verified",
+    "test": "tests.test_branding.Branding.test_local_access"
+  },
+  "GEN-01": {
+    "status": "verified",
+    "test": "tests.test_turn.Turn.test_provider_selection"
+  },
+  "LANG-01": {
+    "status": "verified",
+    "test": "tests.test_locales.Locales.test_catalogs"
+  },
+  "ANIM-04": {
+    "status": "verified",
+    "test": "tests.test_animation.Animation.test_facing"
+  },
+  "BRAND-01": {
+    "status": "verified",
+    "test": "tests.test_branding.Branding.test_startup"
+  },
   "PIX-01": {
     "status": "verified",
     "test": "tests.test_pixel.Pixel.test_grid"
@@ -30,5 +50,21 @@
   "API-02": {
     "status": "verified",
     "test": "tests.test_turn.Turn.test_credit_error"
+  },
+  "ANIM-01": {
+    "status": "verified",
+    "test": "tests.test_animation.Animation.test_cycle"
+  },
+  "ANIM-02": {
+    "status": "verified",
+    "test": "tests.test_animation.Animation.test_revision"
+  },
+  "ANIM-03": {
+    "status": "verified",
+    "test": "tests.test_animation.Animation.test_provider"
+  },
+  "REV-01": {
+    "status": "verified",
+    "test": "tests.test_animation.Animation.test_sprite_history"
   }
 }

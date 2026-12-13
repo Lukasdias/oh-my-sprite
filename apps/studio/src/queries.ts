@@ -14,17 +14,6 @@ export const historyQuery = queryOptions({
   queryKey: ["studio", "versions"],
   queryFn: ({ signal }) => read<Version[]>("versions", signal),
   refetchInterval: 10000,
-  select(all) {
-    const seen = new Set<string>();
-    const visible = all.filter((v) => {
-      const hash = v.output_sha256;
-      const key = [v.concept_id ?? v.master_id ?? "", hash].join(":");
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    return { all, visible };
-  },
 });
 
 export const imageQuery = (id?: string) =>

@@ -6,7 +6,7 @@ All names and defaults below are design decisions for implementation. Inspect in
 
 - **apps/desktop** uses Tauri, React and TypeScript. Render previews with nearest-neighbor sampling. Generate client types from FastAPI OpenAPI.
 - **apps/mcp** is a Python stdio adapter. Keep stdout for protocol traffic. Translate tool arguments into the same API requests as desktop.
-- **apps/api** runs FastAPI on loopback. Both clients use a shared launcher with a per-user lock, random port, private discovery file and per-launch bearer token. Verify service identity and protocol version before reusing it. Reject unknown origins. Keep jobs alive when a client closes.
+- **apps/api** runs FastAPI on loopback. The local Studio currently runs without authentication. Docker publishes only on 127.0.0.1. Reject cross-origin browser requests and keep paid generation behind explicit confirmation. Verify service identity and protocol version before reusing it. Reject unknown origins. Keep jobs alive when a client closes.
 - **packages/engine** owns jobs and versioning. **packages/pixel** owns pure transforms. **packages/aseprite** owns CLI and Lua. **packages/storage** owns SQLite migrations and files. **packages/providers** owns optional generation adapters. Keep framework imports outside the processing core.
 
 ## Contract v1

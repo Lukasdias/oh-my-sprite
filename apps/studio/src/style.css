@@ -1,4 +1,6 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "./**/*.tsx";
+@source "./**/*.ts";
 :root {
   font-family:
     Inter,
@@ -730,4 +732,376 @@ main {
 }
 .choices button.blue:disabled {
   opacity: 0.86;
+}
+
+.tip-anchor {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  width: max-content;
+  max-width: min(250px, 90vw);
+}
+.control-tip {
+  background: #0e1015;
+  border: 1px solid #454956;
+  color: #f1f3f8;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px #0005;
+  overflow-wrap: anywhere;
+}
+.language,
+.mode-switch,
+.animRow,
+.clip-library > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.language {
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.language select,
+.anim select {
+  padding: 8px;
+  background: #16191e;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.mode-switch {
+  padding: 3px;
+  background: #191b21;
+  border-radius: 8px;
+}
+.mode-switch span {
+  padding: 6px 12px;
+  border-radius: 5px;
+  background: #39414f;
+  color: white;
+}
+.anim {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  background: var(--edge);
+  gap: 1px;
+  overflow: auto;
+}
+.anim aside {
+  position: static;
+  padding: 18px;
+  overflow: auto;
+  box-shadow: none;
+}
+.anim h2 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.anim p,
+.anim small {
+  color: #b4baca;
+  line-height: 1.55;
+}
+.clip-library > button {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 38px;
+  margin-bottom: 4px;
+  padding: 8px;
+}
+.clip-library h2:not(:first-child) {
+  margin-top: 28px;
+}
+.anim button[aria-pressed="true"] {
+  background: #253e5d;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px #559bee;
+}
+.views {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.views button {
+  padding: 3px;
+  background: #181b20;
+}
+.views img {
+  width: 32px;
+}
+.clip-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 244px;
+  grid-template-rows: minmax(220px, 1fr) auto;
+  gap: 1px;
+  min-width: 0;
+  min-height: 0;
+}
+.animRow {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.animRow label {
+  cursor: pointer;
+  background: #383d48;
+  padding: 7px 12px;
+  border-radius: 7px;
+}
+.anim select {
+  width: 100%;
+}
+.clip-tools p {
+  margin-bottom: 14px;
+}
+.clip-tools .animRow > * {
+  width: 100%;
+  text-align: center;
+}
+.anim img {
+  image-rendering: pixelated;
+}
+.animStage {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  background: repeating-conic-gradient(#333740 0 25%, #30343d 0 50%) 0 0/32px
+    32px;
+  container-type: size;
+}
+.animStage img {
+  width: min(70cqw, 55cqh, 384px);
+}
+.animStage .review-sheet {
+  width: 96%;
+  height: 96%;
+  object-fit: contain;
+  max-height: 96cqh;
+}
+.clip-timeline {
+  grid-column: 1/-1;
+  padding: 14px 22px;
+  background: var(--panel);
+  max-height: 42dvh;
+  overflow: auto;
+}
+.clip-timeline .animRow {
+  justify-content: center;
+}
+.clip-timeline p {
+  text-align: center;
+  padding: 14px;
+}
+.animRow button:has(img) {
+  width: min(64px, calc((100% - 56px) / 8));
+  padding: 3px;
+  background: #16191e;
+}
+.animRow button:has(img) img {
+  max-height: 74px;
+}
+.animRow input[type="range"] {
+  width: 110px;
+}
+.anim [role="alert"] {
+  color: #ffad9e;
+}
+@media (max-width: 850px) {
+  .anim {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .anim .clip-library {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    overflow-x: auto;
+  }
+  .clip-library > * {
+    flex: none;
+    white-space: nowrap;
+  }
+  .clip-library h2 {
+    display: none;
+  }
+  .clip-library > button {
+    width: auto;
+    margin: 0;
+  }
+  .views {
+    display: flex;
+    margin: 0;
+  }
+  .views img {
+    width: 20px;
+  }
+  .clip-work {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(230px, 1fr) auto auto;
+  }
+  .anim .clip-tools {
+    padding: 12px;
+  }
+  .clip-tools .animRow > * {
+    width: auto;
+  }
+  .clip-timeline {
+    padding: 8px;
+  }
+  .mode-switch {
+    gap: 0;
+  }
+  .studio header:has(.mode-switch) > small {
+    display: none;
+  }
+}
+.splash {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  align-content: center;
+  /* The exported Rive intro has an opaque black background. */
+  background: radial-gradient(circle at 50% calc(50% - 40px), #000 100px, #191b21 520px);
+}
+.ember {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.ember > div,
+.ember img,
+.ember canvas {
+  width: 100%;
+  height: 100%;
+}
+.ember img {
+  position: absolute;
+  inset: 0;
+}
+.splash .ember {
+  width: 120px;
+  height: 120px;
+}
+.splash button {
+  position: absolute;
+  bottom: 8vh;
+  color: #cbd0df;
+}
+.splash strong {
+  font-size: 32px;
+  letter-spacing: -1.6px;
+}
+.splash span,
+.brand span {
+  color: #ff925b;
+}
+.splash small {
+  margin-top: 10px;
+  color: #bec1cf;
+  font-size: 13px;
+}
+.recovery {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 20px;
+  background: radial-gradient(ellipse at center, #2c2e38, #17191e 72%);
+}
+.recovery section {
+  width: min(100%, 480px);
+  min-width: 0;
+  padding: clamp(20px, 5vw, 36px);
+  background: var(--panel);
+  border: 1px solid #414550;
+  border-radius: 16px;
+  box-shadow: 0 20px 64px #0004;
+}
+.recovery-brand,
+.recovery-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.recovery-brand span {
+  color: #ff925b;
+}
+.recovery h1 {
+  margin: 20px 0 8px;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+}
+.recovery p {
+  color: #bec1cf;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.recovery-actions {
+  margin: 24px 0;
+}
+.recovery-actions button {
+  min-height: 40px;
+  padding: 8px 15px;
+  border: 1px solid #484c58;
+}
+.recovery-actions button:first-child {
+  background: #ff925b;
+  color: #191b21;
+  font-weight: 650;
+}
+.recovery-actions button:first-child:hover {
+  background: #ffac82;
+}
+.recovery details {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  color: #bec1cf;
+}
+.recovery summary {
+  cursor: pointer;
+}
+.recovery pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 12px;
+  max-height: 25dvh;
+  overflow: auto;
+}
+
+.loading-icon {
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+  color: currentColor;
+}
+.loading-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.animStage {
+  position: relative;
+}
+.animStage .veil {
+  z-index: 1;
+}
+button[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.95;
+}
+.clip-tools .animRow small {
+  line-height: 1.5;
+  color: #ffbf96;
 }

@@ -1,6 +1,26 @@
 # Working on oh-my-sprite
 
-Read docs/product.md for the intended outcome, docs/architecture.md for proposed interfaces and evidence.json for test coverage. Inspect the actual implementation and dependency locks before describing current behavior. Earlier chat examples, plans and generated code are hypotheses until checked.
+Read [the current contract](docs/mvp.md), [product criteria](docs/product.md), [architecture proposal](docs/architecture.md), and [evidence register](evidence.json). Check the implementation, dependency pins in `requirements.txt`, and `apps/studio/package-lock.json` before describing behavior.
+
+## Run and test
+
+- Start the local app with `docker compose up -d --build studio`. Open `http://127.0.0.1:8765/`. Compose serves the compiled frontend and API together.
+- For frontend development, run `docker compose up --build --watch studio`. Save drafts before rebuilding. Docker ignores the Rive source folder. Re-export the scene to update the app.
+- In `apps/studio`, run `npm ci`, `npm run check`, and `npm run build`. FastAPI serves `dist/client/_shell.html` and `/assets`.
+- At the repository root, use a virtual environment with `python -m pip install -r requirements.txt`. Run `python -m unittest discover -s tests` and `python scripts/check.py`. For a native launch, build the frontend first, then run `python -m apps.api`. Use the loopback URL it prints.
+- Test browser changes with a temporary `OMS_DATA` directory and synthetic art. Intercept paid requests. Check loading, errors, keyboard controls, both languages, and reduced motion where relevant.
+
+## Project map
+
+- `apps/api.py` serves FastAPI. Keep Docker bound to 127.0.0.1. There is no login. Preserve host and origin checks and the explicit confirmation header on generation requests.
+- `apps/turn_api.py` and `packages/turn.py` handle the approved front and eight directions. `apps/animation_api.py` and `packages/animation.py` handle clips. `packages/studio.py` stores originals, versions and clips in one local SQLite workspace.
+- `apps/studio/src/Studio.tsx` and `Animation.tsx` are alternate editor views. Preserve tab state in `Workspace.tsx`. Keep client types and queries aligned with routes. Put UI copy in both `en.json` and `pt.json`. Label icon buttons for the shared tooltip component. Show pending states and prevent duplicate actions.
+- `apps/mcp_server.py` uses stdio and shares local storage. Keep logs off stdout. The browser owns animation editing. The standalone converter is at `/convert`.
+- Configure image generation on the server with `OMS_IMAGE_PROVIDER` and the matching key from [the example environment](.env.example). Keep keys out of client bundles and logs. Never silently retry, switch services, or charge for a test.
+- A single sprite uses S. Turntable order is S, SE, E, NE, N, NW, W, SW. Keep one facing throughout each clip. Preserve the approved front, shared palette, and frame offsets. Generated clips require review before saving. Save revisions as new records.
+- For branding, read `apps/studio/brand/AGENTS.md`. Run `rive . --verify` and `rive inspect . --summary` there. Check the splash and `--data=header=true` separately. Publish locally with `rive . --publish` and copy `build/brand.riv` to `../src/ember.riv`. Verify the exported file in a browser. The full Canvas runtime renders the opening sequence.
+
+## Evidence and safety
 
 - Use .agents/skills/oms-contract/SKILL.md for changes across the API, MCP, desktop or storage boundary.
 - Use .agents/skills/oms-sprite-qa/SKILL.md for pixel quality, preview and native export claims.

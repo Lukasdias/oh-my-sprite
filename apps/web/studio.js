@@ -1,6 +1,4 @@
 const $ = id => document.getElementById(id)
-const token = location.hash.slice(1) || sessionStorage.getItem('oms')
-if (token) sessionStorage.setItem('oms',token)
 history.replaceState(null,'','/convert')
 let file, asset, current, pinned, sourceBlob, sourceName, busy=false
 const settings=$('settings')
@@ -9,8 +7,7 @@ function message(text,error=false){
   $('status').dataset.error=error
 }
 async function api(path,options={}){
-  const r=await fetch('/v1/'+path,{...options,headers:{Authorization:'Bearer '+token}})
-  if(r.status===401) throw Error('Reopen the private link from your terminal.')
+  const r=await fetch('/v1/'+path,options)
   if(!r.ok){
     const info=await r.json().catch(()=>({}))
     throw Error(typeof info.detail==='string'?info.detail:'Check your source and settings.')
@@ -128,14 +125,4 @@ $('pin').onclick=()=>{
   $('pin').textContent=pinned?'Unpin concept':'Pin concept'
   $('sourceLabel').textContent=pinned?'Concept':'Source'
   setSource(sourceBlob,sourceName)
-}
-$('prompt').onclick=async()=>{
-  const {width,height,colors}=Object.fromEntries(new FormData(settings))
-  const prompt='Redraw the attached character as a single game-ready pixel art sprite for a '+width+' x '+height+' pixel canvas with up to '+colors+' visible colors. Keep the signature silhouette, pose, costume, accessories and colors recognizable. Simplify details into crisp pixel clusters with readable outlines. Fit the entire figure inside the frame, centered, with transparent background. No text, grid, shadow or scenery. Return a transparent PNG.'
-  try{
-    await navigator.clipboard.writeText(prompt)
-    $('agentNote').textContent='Prompt copied. Attach the concept in your image agent.'
-  }catch{
-    $('agentNote').textContent=prompt
-  }
 }

@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useReducer } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { isSheet, request, type Version } from "./api";
@@ -11,10 +12,11 @@ type State = {
   drawing?: Blob;
   front?: Version;
   output?: Version;
+  parent?: string;
 };
 type Event =
   | { type: "start"; source: Blob; name: string }
-  | { type: "review"; drawing: Blob; source?: Blob }
+  | { type: "review"; drawing: Blob; source?: Blob; parent?: string }
   | { type: "approve"; front: Version }
   | { type: "spin"; sheet: Version }
   | { type: "open"; version: Version }
@@ -35,6 +37,7 @@ function transition(state: State, event: Event): State {
       return {
         step: "drawing",
         drawing: event.drawing,
+        parent: event.parent,
         source: event.source,
         name: state.name,
       };
@@ -63,16 +66,23 @@ function transition(state: State, event: Event): State {
         drawing: event.drawing,
         front: event.front,
         output: event.sheet,
-        name: "Exemplo local",
+        name: tr("Local example"),
       };
   }
 }
 
-export async function saveDrawing(source: Blob, drawing: Blob) {
+export async function saveDrawing(
+  source: Blob,
+  drawing: Blob,
+  parent?: string,
+) {
   const form = new FormData();
   form.append("concept", source, "concept");
   form.append("drawing", drawing, "drawing.png");
-  return request<Version>("turn/save", form);
+  return request<Version>(
+    "turn/save" + (parent ? "?parent=" + parent : ""),
+    form,
+  );
 }
 
 export function useWorkflow(file?: File) {
@@ -107,13 +117,14 @@ export function useWorkflow(file?: File) {
   return {
     step,
     ready,
+    parent: state.parent,
     source,
     drawing,
     master,
     version,
     output,
     send,
-    name: state.name ?? (source ? "Conceito salvo" : ""),
+    name: state.name ?? (source ? tr("Saved concept") : ""),
     loading: linked.isLoading || original.isLoading || approved.isLoading,
     error: linked.error || original.error || approved.error,
   };

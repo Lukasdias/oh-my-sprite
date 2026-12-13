@@ -12,7 +12,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from PIL import Image
 
-from apps.api import app, TOKEN
+from apps.api import app
 from packages import studio
 from tests.test_pixel import encode
 
@@ -23,11 +23,11 @@ class Studio(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name).resolve()
         self.enterContext(patch.object(studio, "DATA", self.folder))
-        self.client = TestClient(app, headers={"Authorization": "Bearer " + TOKEN})
+        self.client = TestClient(app)
         self.data = encode(Image.new("RGB", (4, 6), "purple"))
 
     def test_api(self):
-        self.assertEqual(TestClient(app).get("/v1/versions").status_code, 401)
+        self.assertEqual(TestClient(app).get("/v1/versions").status_code, 200)
         self.assertEqual(self.client.get("/v1/versions", headers={"origin":"https://invalid.test"}).status_code,403)
         for suffix, data in [("", b"broken"), ("?colors=1", self.data),
                              ("?extra=x", self.data), ("", encode(Image.new("RGBA",(2,2))))]:

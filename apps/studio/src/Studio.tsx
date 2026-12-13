@@ -1,8 +1,18 @@
+import { Spinner } from "./Spinner";
+import i18n, { tr } from "./i18n";
+import { BrandedStudio, Logo } from "./Splash";
 import { Workspace, useJobs, Progress, type EditorProps } from "./Workspace";
+import { Animation } from "./Animation";
 import { Process } from "./Process";
 import { useWorkflow, saveDrawing, type Step } from "./workflow";
 import { imageQuery, frameQuery, historyQuery, optionsQuery } from "./queries";
-import { useEffect, useState, useRef, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useRef,
+  type ReactNode,
+} from "react";
 import { motion, AnimatePresence, type HTMLMotionProps } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -23,7 +33,6 @@ import {
   Contrast,
   Upload,
   Check,
-  Copy,
   X,
   RotateCw,
   PanelLeft,
@@ -32,7 +41,6 @@ import {
   RefreshCw,
 } from "lucide-react";
 import {
-  auth,
   angles,
   labels,
   codes,
@@ -109,7 +117,7 @@ function Dialog({
       >
         <div className="flex items-center justify-between mb-4">
           <h2>{title}</h2>
-          <Btn aria-label="Fechar" onClick={close}>
+          <Btn aria-label={tr("Close")} onClick={close}>
             <X />
           </Btn>
         </div>
@@ -141,27 +149,24 @@ function Segment({
   );
 }
 export default function Studio() {
-  return <Workspace Editor={Editor} />;
+  return (
+    <BrandedStudio>
+      <Workspace Editor={Editor} />
+    </BrandedStudio>
+  );
 }
-function Editor({
-  tab,
-  visible,
-  add,
-  browse,
-  report,
-  provider,
-  choose,
-}: EditorProps) {
+function Editor({ tab, visible, add, browse, report }: EditorProps) {
+  const [animating, animate] = useState(false);
   const [spin, setSpin] = useState(false);
   const [modal, M] = useState(""),
     [notice, N] = useState(""),
-    [notes, write] = useState(""),
-    [prompt, P] = useState("");
+    [notes, write] = useState("");
   const {
     step,
     source,
     drawing,
     master,
+    parent,
     output,
     version,
     name,
@@ -183,13 +188,18 @@ function Editor({
   const [left, L] = useState(innerWidth >= 960),
     [right, R] = useState(innerWidth >= 960);
   const [area, resize] = useState([480, 480]);
-  const stage = useRef<HTMLDivElement>(null),
-    file = useRef<HTMLInputElement>(null),
+  const file = useRef<HTMLInputElement>(null),
     kind = useRef("concept");
   const options = useQuery(optionsQuery);
-  const versions = useQuery(historyQuery);
-  const paid = provider ?? Number(!!options.data?.provider);
-  const list = versions.data?.visible ?? [];
+  const [limit, setLimit] = useState(50);
+  const versions = useQuery({
+    ...historyQuery,
+    queryKey: [...historyQuery.queryKey, String(limit)],
+    queryFn: ({ signal }) =>
+      request<Version[]>("versions?limit=" + limit, undefined, false, signal),
+  });
+  const configured = !!options.data?.provider;
+  const list = versions.data ?? [];
   const sheet = !!version && isSheet(version);
 
   const img = useQuery(imageQuery(version?.id));
@@ -209,8 +219,8 @@ function Editor({
     target === "master"
       ? "sprite"
       : target === "sheet"
-        ? "8 vistas"
-        : angles[index].toLowerCase();
+        ? tr("8 views")
+        : angles()[index].toLowerCase();
   const parameters = new URLSearchParams({
     view: target,
     notes,
@@ -218,25 +228,29 @@ function Editor({
     previous: version?.id || "",
   });
   const { local, remote, status } = useJobs(tab.id, (e) => N(e.message));
+  const importing =
+    local.isPending && local.variables?.label === tr("Importing image");
+  const opening =
+    local.isPending && local.variables?.label === tr("Opening example");
   const busy = !!status || loading;
-  const progress = status || "Carregando imagem";
+  const progress = status || tr("Loading image");
   const stateLabel = notice
-    ? "Verificar"
+    ? tr("Check")
     : ready.spin
-      ? "8 vistas"
+      ? tr("8 views")
       : ready.sprite
-        ? "Pronto"
+        ? tr("Ready")
         : ready.drawing
-          ? "Revisar"
+          ? tr("Review")
           : ready.concept
-            ? "Conceito"
+            ? tr("Concept")
             : "";
   useEffect(() => {
     report(stateLabel);
   }, [stateLabel]);
   function run(
     fn: () => Promise<void>,
-    label = "Preparando imagem",
+    label = tr("Preparing image"),
     billable = false,
   ) {
     if (busy) return;
@@ -280,9 +294,9 @@ function Editor({
     file.current!.click();
   }
   function receive(b: Blob) {
-    if (b.size > 20971520) throw Error("Escolha uma imagem de até 20 MB.");
+    if (b.size > 20971520) throw Error(tr("Choose an image up to 20 MB."));
     if (!["image/png", "image/jpeg"].includes(b.type))
-      throw Error("Escolha um PNG ou JPEG.");
+      throw Error(tr("Choose a PNG or JPEG."));
   }
   function concept(b: File) {
     try {
@@ -297,13 +311,18 @@ function Editor({
     receive(b);
     if (params.get("view") === "master") {
       if (b.type !== "image/png")
-        throw Error("Use um PNG transparente para o desenho.");
+        throw Error(tr("Use a transparent PNG for the drawing."));
       const bitmap = await createImageBitmap(b).catch(() => {
-        throw Error("Não foi possível abrir o PNG. Tente outra imagem.");
+        throw Error(tr("Could not open this PNG. Try another image."));
       });
       bitmap.close();
       resetView();
-      send({ type: "review", drawing: b, source });
+      send({
+        type: "review",
+        drawing: b,
+        source,
+        parent: master?.id ?? parent,
+      });
       return;
     }
     const v = await request<Version>("turn/assemble?" + params, b);
@@ -311,7 +330,7 @@ function Editor({
     setAdvanced(false);
     N(
       v.warnings?.length
-        ? "Confira as bordas das vistas. Algumas encostam no limite do quadro."
+        ? tr("Check the edges. Some views touch the frame boundary.")
         : "",
     );
   }
@@ -324,14 +343,14 @@ function Editor({
     await candidate(b, params);
   }
   function approve(confirmed = false) {
-    if (spin && paid && !confirmed) {
+    if (spin && configured && !confirmed) {
       M("approveSpin");
       return;
     }
     run(
       async () => {
         if (!source || !draft) return;
-        const front = await saveDrawing(source, draft);
+        const front = await saveDrawing(source, draft, parent);
         resetView();
         send({ type: "approve", front });
         if (spin) {
@@ -342,21 +361,13 @@ function Editor({
           else M("spin");
         }
       },
-      confirmed ? "Gerando 8 vistas" : "Salvando sprite",
+      confirmed ? tr("Generating 8 views") : tr("Saving sprite"),
       confirmed,
     );
   }
   function create() {
     go(false);
-    if (paid) {
-      M("pay");
-      return;
-    }
-    run(async () => {
-      const r = await request<{ prompt: string }>("turn/prompt?" + parameters);
-      P(r.prompt);
-      M("prompt");
-    });
+    M("pay");
   }
   function demo() {
     run(async () => {
@@ -373,21 +384,22 @@ function Editor({
       resetView();
       write("");
       send({ type: "demo", source: c, drawing: m, front: a, sheet: v });
-    });
+    }, tr("Opening example"));
   }
   useEffect(() => {
     if (!visible) {
       go(false);
       return;
     }
-    auth();
-    const el = stage.current!;
+  }, [visible]);
+  const observeStage = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
     const obs = new ResizeObserver(([e]) =>
       resize([e.contentRect.width, e.contentRect.height]),
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [visible]);
+  }, []);
   useEffect(() => {
     if (!play || !active) return;
     const t = setInterval(() => I((i) => (i + 1) % 8), 440);
@@ -402,7 +414,7 @@ function Editor({
     }
   }, [versions.data]);
   useEffect(() => {
-    if (!visible || !active || busy || modal) return;
+    if (animating || !visible || !active || busy || modal) return;
     const key = (e: KeyboardEvent) => {
       if ((e.target as Element).closest("input,textarea,button")) return;
       if (e.key === "ArrowRight") select(index + 1);
@@ -414,8 +426,8 @@ function Editor({
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [index, active, busy, modal, visible]);
-  if (!visible) return null;
+  }, [index, active, busy, modal, visible, animating]);
+  if (!visible && !animating) return null;
   const error =
     notice ||
     [loadError, options.error, versions.error, frames.error, img.error].find(
@@ -431,54 +443,79 @@ function Editor({
           ? "spin"
           : undefined;
   const nextLabel = {
-    drawing: "Ver desenho",
-    sprite: "Ver sprite",
-    spin: "Ver giro",
-    concept: "Ver conceito",
+    drawing: tr("View drawing"),
+    sprite: tr("View sprite"),
+    spin: tr("View turn"),
+    concept: tr("View concept"),
   };
   const createLabel =
     target === "master"
-      ? "Gerar desenho"
+      ? tr("Generate drawing")
       : target === "sheet"
-        ? "Criar 8 vistas"
-        : "Refazer " + subject;
+        ? tr("Create 8 views")
+        : tr("Redo") + " " + subject;
   const importLabel =
     target === "master"
-      ? "Importar desenho"
+      ? tr("Import drawing")
       : target === "sheet"
-        ? "Importar 8 vistas"
-        : "Substituir vista";
+        ? tr("Import 8 views")
+        : tr("Replace view");
   const guide = starting
     ? next
-      ? "Conceito original"
-      : paid
-        ? "Crie um desenho a partir desta imagem."
-        : "Peça um desenho ao seu agente ou importe um PNG."
+      ? tr("Original concept")
+      : tr("Create a drawing from this image.")
     : reviewing
       ? master
-        ? "Desenho aprovado"
-        : "Confira o desenho antes de criar o sprite."
+        ? tr("Approved drawing")
+        : tr("Review the drawing before creating the sprite.")
       : active
-        ? "Use as setas para mudar a direção."
+        ? tr("Use the arrow keys to change direction.")
         : master
-          ? "Sprite pronto para exportar."
-          : "Imagem salva";
+          ? tr("Sprite ready to export.")
+          : tr("Saved image");
   const canGenerate = target === "master" ? !!source : !!master;
   const actions = (
     <>
-      <Btn className={paid ? "blue" : "soft"} disabled={busy} onClick={create}>
-        {busy ? progress : paid ? createLabel : "Copiar instruções"}
-      </Btn>
       <Btn
-        className={paid ? "soft" : "blue"}
+        className="blue"
+        disabled={busy || !configured}
+        aria-busy={remote.isPending}
+        onClick={create}
+      >
+        {remote.isPending && <Spinner />}
+        {remote.isPending ? progress : createLabel}
+      </Btn>
+      {!configured && (
+        <small role="status">
+          {tr("Configure an image API key in .env and restart Studio.")}
+        </small>
+      )}
+      <Btn
+        className="soft"
         disabled={busy}
+        aria-busy={importing}
         onClick={() => pick("art")}
       >
-        <Upload />
-        {importLabel}
+        {importing ? <Spinner /> : <Upload />}
+        {importing ? progress : importLabel}
       </Btn>
     </>
   );
+
+  if (animating && version)
+    return (
+      <div className="studio" style={{ display: visible ? undefined : "none" }}>
+        <Animation
+          source={version.id}
+          initialIndex={sheet ? index : 0}
+          views={frames.data?.frames ?? []}
+          configured={configured}
+          tabId={tab.id}
+          visible={visible}
+          close={() => animate(false)}
+        />
+      </div>
+    );
   return (
     <div
       className="studio"
@@ -499,24 +536,20 @@ function Editor({
           const b = e.target.files?.[0];
           if (!b) return;
           if (kind.current === "concept") concept(b);
-          else run(() => candidate(b));
+          else run(() => candidate(b), tr("Importing image"));
         }}
       />
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <div className="brand flex items-center gap-2">
-            <svg viewBox="0 0 16 16" width="26" height="26" aria-hidden>
-              <path
-                fill="#ff925b"
-                d="M3 1h2v2h6V1h2v3h2v8h-2v2h-3v-2H6v2H3v-2H1V4h2z"
-              />
-              <path fill="#17191d" d="M4 6h2v3H4zm6 0h2v3h-2z" />
-            </svg>
-            <strong>oh-my-sprite</strong>
+            <Logo />
+            <strong>
+              oh-my-<span>sprite</span>
+            </strong>
           </div>
           <Btn
-            title="Mostrar versões"
-            aria-label="Mostrar versões"
+            data-tip={tr("Show versions")}
+            aria-label={tr("Show versions")}
             aria-pressed={left}
             onClick={() => {
               L(!left);
@@ -527,24 +560,24 @@ function Editor({
           </Btn>
           <Btn
             className="soft"
-            aria-label="Novo sprite"
+            aria-label={tr("New sprite")}
             onClick={() => pick("concept")}
           >
             <Plus />
-            <span className="hidden sm:inline">Novo sprite</span>
+            <span className="hidden sm:inline">{tr("New sprite")}</span>
           </Btn>
         </div>
         <div className="flex gap-2 items-center">
           <Btn
-            aria-label="Configurações"
-            title="Configurações"
+            aria-label={tr("Settings")}
+            data-tip={tr("Settings")}
             onClick={() => M("prefs")}
           >
             <Settings2 />
           </Btn>
           <Btn
-            aria-label="Mostrar ajustes"
-            title="Mostrar ajustes"
+            aria-label={tr("Show adjustments")}
+            data-tip={tr("Show adjustments")}
             aria-pressed={right}
             onClick={() => {
               R(!right);
@@ -553,6 +586,20 @@ function Editor({
           >
             <PanelRight />
           </Btn>
+          {version &&
+            (sheet || (version.width === 64 && version.height === 96)) && (
+              <Btn
+                className="soft"
+                data-tip={tr("Open the animation editor for this view")}
+                disabled={busy || !frame}
+                onClick={() => {
+                  go(false);
+                  animate(true);
+                }}
+              >
+                <Play /> {tr("Animate")}{" "}
+              </Btn>
+            )}
           <Btn
             className={frame ? "blue" : "soft"}
             disabled={!frame || busy}
@@ -562,8 +609,7 @@ function Editor({
             }}
           >
             <Download />
-            Exportar
-            <ChevronDown size={13} />
+            {tr("Export")} <ChevronDown size={13} />
           </Btn>
         </div>
       </header>
@@ -579,9 +625,9 @@ function Editor({
             >
               <div className="pane">
                 <div className="groupTitle">
-                  Referência
+                  {tr("Reference")}{" "}
                   <Btn
-                    aria-label="Importar referência"
+                    aria-label={tr("Import reference")}
                     onClick={() => pick("concept")}
                   >
                     <Plus />
@@ -593,32 +639,43 @@ function Editor({
                   onClick={() => (source ? M("source") : pick("concept"))}
                 >
                   {sourceUrl ? (
-                    <img src={sourceUrl} alt="Arte de referência" />
+                    <img src={sourceUrl} alt={tr("Reference art")} />
                   ) : (
                     <>
                       <ImagePlus />
-                      Importar imagem
+                      {tr("Import image")}{" "}
                     </>
                   )}
                 </Btn>
                 {name && <p className="truncate my-2 text-xs">{name}</p>}
                 {!tab.id && options.data?.demo && (
-                  <Btn className="demo" disabled={busy} onClick={demo}>
-                    <Images />
-                    Abrir exemplo
+                  <Btn
+                    className="demo"
+                    disabled={busy}
+                    aria-busy={opening}
+                    onClick={demo}
+                  >
+                    {opening ? <Spinner /> : <Images />}
+                    {opening ? progress : tr("Open example")}{" "}
                   </Btn>
                 )}
                 <div className="groupTitle mt-4">
-                  Versões
+                  {tr("Versions")}{" "}
                   <Btn
-                    title="Atualizar"
-                    aria-label="Atualizar versões"
+                    data-tip={tr("Refresh")}
+                    aria-label={tr("Refresh versions")}
+                    disabled={versions.isFetching}
+                    aria-busy={versions.isFetching}
                     onClick={() => versions.refetch()}
                   >
-                    <RefreshCw size={14} />
+                    {versions.isFetching ? (
+                      <Spinner />
+                    ) : (
+                      <RefreshCw size={14} />
+                    )}
                   </Btn>
                 </div>
-                {!list.length && <p>Seus sprites aparecerão aqui.</p>}
+                {!list.length && <p>{tr("Your sprites will appear here.")}</p>}
                 {list.map((v) => (
                   <Btn
                     key={v.id}
@@ -630,11 +687,16 @@ function Editor({
                   >
                     <Thumb v={v} />
                     <span className="truncate">
-                      {title(v)}
+                      {title(v)} · {v.id.slice(0, 6)}
+                      {v.parent_id && (
+                        <small>
+                          {tr("From")} {v.parent_id.slice(0, 6)}
+                        </small>
+                      )}
                       <small>
                         {new Date(
                           v.created.replace(" ", "T") + "Z",
-                        ).toLocaleString("pt-BR", {
+                        ).toLocaleString(i18n.language, {
                           day: "2-digit",
                           month: "short",
                           hour: "2-digit",
@@ -644,6 +706,11 @@ function Editor({
                     </span>
                   </Btn>
                 ))}
+                {list.length === limit && (
+                  <Btn onClick={() => setLimit(limit + 50)}>
+                    {tr("Show more versions")}{" "}
+                  </Btn>
+                )}
               </div>
             </motion.aside>
           )}
@@ -655,7 +722,11 @@ function Editor({
               {[Grid2X2, Sun, Contrast].map((Icon, i) => (
                 <Btn
                   aria-label={
-                    ["Quadriculado", "Fundo claro", "Fundo escuro"][i]
+                    [
+                      tr("Checkerboard"),
+                      tr("Light background"),
+                      tr("Dark background"),
+                    ][i]
                   }
                   key={i}
                   aria-pressed={bg === i}
@@ -668,7 +739,7 @@ function Editor({
           </div>
           <div
             className={clsx("stage", ["checks", "paper", "night"][bg])}
-            ref={stage}
+            ref={observeStage}
           >
             <div className="ruler topRule" />
             <div className="ruler sideRule" />
@@ -678,7 +749,11 @@ function Editor({
                   <img
                     className="preview"
                     src={preview}
-                    alt={reviewing ? "Desenho em revisão" : "Conceito original"}
+                    alt={
+                      reviewing
+                        ? tr("Drawing under review")
+                        : tr("Original concept")
+                    }
                     style={{ maxHeight: area[1] - 52, maxWidth: area[0] - 40 }}
                   />
                 ) : frame ? (
@@ -693,7 +768,7 @@ function Editor({
                       height: height * scale,
                     }}
                   >
-                    <img className="pix" src={frame} alt={angles[index]} />
+                    <img className="pix" src={frame} alt={angles()[index]} />
                   </motion.div>
                 ) : (
                   !version &&
@@ -702,14 +777,14 @@ function Editor({
                   !busy && (
                     <div className="empty">
                       <ImagePlus size={32} />
-                      <h2>Comece com uma imagem</h2>
-                      <p>Arraste seu personagem para cá</p>
+                      <h2>{tr("Start with an image")}</h2>
+                      <p>{tr("Drop your character here")}</p>
                       <Btn className="blue" onClick={() => pick("concept")}>
-                        Escolher imagem
+                        {tr("Choose image")}{" "}
                       </Btn>
                       {options.data?.demo && (
                         <Btn className="soft" disabled={busy} onClick={demo}>
-                          Testar com exemplo
+                          {tr("Try example")}{" "}
                         </Btn>
                       )}
                     </div>
@@ -721,7 +796,7 @@ function Editor({
             {error && (
               <div className="error" role="alert">
                 {error}
-                <Btn onClick={() => N("")}>
+                <Btn aria-label={tr("Close")} onClick={() => N("")}>
                   <X />
                 </Btn>
               </div>
@@ -732,7 +807,7 @@ function Editor({
               {!next && (starting || draft) ? (
                 <div className="destination">
                   <Segment
-                    values={["Só frente", "8 direções"]}
+                    values={[tr("Front only"), tr("8 directions")]}
                     value={Number(spin)}
                     onChange={(i) => {
                       if (!busy) setSpin(!!i);
@@ -740,7 +815,9 @@ function Editor({
                   />
                   <p>
                     {spin
-                      ? "Primeiro a frente. Depois da aprovação, as 8 vistas."
+                      ? tr(
+                          "Start with the front. Approve it to create all 8 views.",
+                        )
                       : guide}
                   </p>
                 </div>
@@ -764,21 +841,22 @@ function Editor({
                       disabled={busy}
                       onClick={() => pick("art")}
                     >
-                      Trocar desenho
+                      {tr("Replace drawing")}{" "}
                     </Btn>
                     <Btn
                       className="blue"
                       disabled={busy}
+                      aria-busy={busy}
                       onClick={() => approve()}
                     >
-                      <Check />
+                      {busy ? <Spinner /> : <Check />}
                       {busy
                         ? progress
                         : spin
-                          ? paid
-                            ? "Aprovar e gerar 8 vistas"
-                            : "Aprovar e montar giro"
-                          : "Aprovar e criar sprite"}
+                          ? configured
+                            ? tr("Approve and generate 8 views")
+                            : tr("Approve and assemble turn")
+                          : tr("Approve and create sprite")}
                     </Btn>
                   </>
                 ) : starting && source ? (
@@ -789,12 +867,12 @@ function Editor({
                     disabled={busy}
                     onClick={() => M("spin")}
                   >
-                    <RotateCw />
+                    {busy ? <Spinner /> : <RotateCw />}
                     {busy
                       ? progress
                       : spin
-                        ? "Criar 8 vistas"
-                        : "Adicionar giro 360°"}
+                        ? tr("Create 8 views")
+                        : tr("Add 360° turn")}
                   </Btn>
                 ) : null}
               </div>
@@ -805,29 +883,29 @@ function Editor({
               {version
                 ? width + " × " + height + " px"
                 : draft
-                  ? "Desenho em revisão"
+                  ? tr("Drawing under review")
                   : reviewing
-                    ? "Desenho aprovado"
-                    : "Imagem de referência"}
+                    ? tr("Approved drawing")
+                    : tr("Reference image")}
             </small>
             {frame && (
               <div className="flex items-center gap-1">
                 <Btn
-                  aria-label="Diminuir"
+                  aria-label={tr("Zoom out")}
                   onClick={() => Z(Math.max(1, Math.ceil(scale) - 1))}
                 >
                   <Minus />
                 </Btn>
                 <span>{Math.round(scale * 100)}%</span>
                 <Btn
-                  aria-label="Aumentar"
+                  aria-label={tr("Zoom in")}
                   onClick={() => Z(Math.min(16, Math.floor(scale) + 1))}
                 >
                   <Plus />
                 </Btn>
                 <Btn
-                  title="Ajustar à tela"
-                  aria-label="Ajustar à tela"
+                  data-tip={tr("Fit to screen")}
+                  aria-label={tr("Fit to screen")}
                   onClick={() => Z(0)}
                 >
                   <Maximize />
@@ -838,11 +916,13 @@ function Editor({
           {active && (
             <section className="timeline">
               <div className="flex items-center justify-between mb-2">
-                <h2>Direções · {angles[index]}</h2>
+                <h2>
+                  {tr("Directions ·")} {angles()[index]}
+                </h2>
                 <div className="flex items-center gap-1">
                   <Btn
                     disabled={busy}
-                    aria-label="Anterior"
+                    aria-label={tr("Previous")}
                     onClick={() => select(index - 1)}
                   >
                     <ChevronLeft />
@@ -850,14 +930,14 @@ function Editor({
                   <Btn
                     className="soft"
                     disabled={busy}
-                    aria-label={play ? "Pausar" : "Reproduzir"}
+                    aria-label={play ? tr("Pause") : tr("Play")}
                     onClick={() => go(!play)}
                   >
                     {play ? <Pause /> : <Play />}
                   </Btn>
                   <Btn
                     disabled={busy}
-                    aria-label="Próxima"
+                    aria-label={tr("Next")}
                     onClick={() => select(index + 1)}
                   >
                     <ChevronRight />
@@ -870,7 +950,7 @@ function Editor({
                   <Btn
                     key={i}
                     disabled={busy}
-                    aria-label={angles[i]}
+                    aria-label={angles()[i]}
                     aria-pressed={i === index}
                     onClick={() => select(i)}
                   >
@@ -878,7 +958,7 @@ function Editor({
                       <motion.span layoutId="frame" className="focus" />
                     )}
                     <img src={f} className="pix" alt="" />
-                    <small>{labels[i]}</small>
+                    <small>{labels()[i]}</small>
                   </Btn>
                 ))}
               </div>
@@ -897,21 +977,21 @@ function Editor({
               <div className="pane">
                 <div className="groupTitle">
                   {active
-                    ? "Giro 360°"
+                    ? tr("360° turn")
                     : completed
-                      ? "Sprite final"
+                      ? tr("Final sprite")
                       : reviewing
-                        ? "Revisar desenho"
-                        : "Criar desenho"}
+                        ? tr("Review drawing")
+                        : tr("Create drawing")}
                 </div>
                 <p>
                   {active
-                    ? "8 vistas de 64 × 96 px"
+                    ? tr("8 views of 64 × 96 px")
                     : completed
-                      ? width + " × " + height + " px · PNG"
+                      ? width + " × " + height + tr("px · PNG")
                       : reviewing
-                        ? "Volte ao conceito para comparar as duas imagens."
-                        : "Importe a arte e escolha os detalhes que deseja manter."}
+                        ? tr("Return to the concept to compare both images.")
+                        : tr("Import art and choose the details to preserve.")}
                 </p>
                 {canGenerate &&
                   (!completed || ready.spin) &&
@@ -925,23 +1005,26 @@ function Editor({
                       <RotateCw />
                       {active
                         ? index
-                          ? "Alterar esta vista"
-                          : "Refazer giro"
+                          ? tr("Edit this view")
+                          : tr("Redo turn")
                         : completed
-                          ? "Refazer giro"
-                          : "Novo desenho"}
+                          ? tr("Redo turn")
+                          : tr("New drawing")}
                       <ChevronDown />
                     </Btn>
                   )}
                 {(advanced || (starting && !ready.drawing)) && (
                   <label className="block mt-4">
-                    Detalhes <span className="muted">· opcional</span>
+                    {tr("Details")}{" "}
+                    <span className="muted">{tr("· optional")}</span>
                     <textarea
                       disabled={busy}
                       value={notes}
                       maxLength={800}
                       onChange={(e) => write(e.target.value)}
-                      placeholder="Ex.: manter a luva dourada no braço direito"
+                      placeholder={tr(
+                        "Example: keep the gold glove on the right arm",
+                      )}
                       rows={3}
                     />
                   </label>
@@ -952,24 +1035,26 @@ function Editor({
                 {reviewing && (
                   <p className="mt-4">
                     {master
-                      ? "O desenho original permanece salvo."
-                      : "Ao aprovar, o conceito e o desenho serão salvos neste computador."}
+                      ? tr("The original drawing stays saved.")
+                      : tr(
+                          "Approval saves the concept and drawing on this computer.",
+                        )}
                   </p>
                 )}
 
                 {frames.data && (
                   <div className="mt-6">
-                    <div className="groupTitle">Cores</div>
+                    <div className="groupTitle">{tr("Colors")}</div>
                     <div className="palette">
                       {frames.data.colors.map((hex) => (
                         <Btn
                           key={hex}
                           style={{ background: hex }}
-                          title={hex}
-                          aria-label={"Copiar " + hex}
+                          data-tip={hex}
+                          aria-label={tr("Copy") + " " + hex}
                           onClick={async () => {
                             await navigator.clipboard.writeText(hex);
-                            N("Cor copiada: " + hex);
+                            N(tr("Color copied:") + " " + hex);
                           }}
                         />
                       ))}
@@ -977,15 +1062,9 @@ function Editor({
                   </div>
                 )}
                 <div className="mt-auto pt-5">
-                  <Btn className="method" onClick={() => M("prefs")}>
-                    <Settings2 />
-                    {paid ? "OpenAI · uso pago" : "Agente externo"}
-                    <ChevronRight />
-                  </Btn>
                   <a href="/convert" className="method">
                     <Images />
-                    Conversor de pixels
-                    <ChevronRight />
+                    {tr("Pixel converter")} <ChevronRight />
                   </a>
                 </div>
               </div>
@@ -1001,13 +1080,12 @@ function Editor({
             title={
               (
                 {
-                  spin: "Criar giro 360°",
-                  prefs: "Como criar",
-                  pay: "Confirmar geração",
-                  approveSpin: "Gerar 8 direções",
-                  source: "Referência",
-                  export: "Exportar PNG",
-                  prompt: "Pedido para o agente",
+                  spin: tr("Create 360° turn"),
+                  prefs: tr("Settings"),
+                  pay: tr("Confirm generation"),
+                  approveSpin: tr("Generate 8 directions"),
+                  source: tr("Reference"),
+                  export: tr("Export PNG"),
                 } as Record<string, string>
               )[modal]
             }
@@ -1015,57 +1093,75 @@ function Editor({
             {modal === "spin" && (
               <>
                 <p>
-                  Use a frente aprovada para criar as outras direções. Se já
-                  tiver as oito vistas, importe um PNG com 4 colunas e 2 linhas.
+                  {tr(
+                    "Use the approved front to create the other directions. If you have all eight views, import a PNG with 4 columns and 2 rows.",
+                  )}{" "}
                 </p>
                 <div className="grid gap-2">{actions}</div>
               </>
             )}
             {modal === "prefs" && (
               <>
-                <Segment
-                  values={["Meu agente", "OpenAI API"]}
-                  value={paid}
-                  onChange={choose}
-                />
-                <p>
-                  {paid
-                    ? options.data?.provider
-                      ? "O Studio pede sua confirmação antes de cada geração paga. Qualidade baixa para testes."
-                      : "Configure a chave da API e reinicie o Studio."
-                    : "Copie o pedido, use seu agente de imagem e importe o PNG transparente aqui."}
-                </p>
+                <label className="language">
+                  {tr("Language")}
+                  <select
+                    aria-label={tr("Language settings")}
+                    value={i18n.language}
+                    onChange={(e) => {
+                      localStorage.setItem("studio-language", e.target.value);
+                      void i18n.changeLanguage(e.target.value);
+                    }}
+                  >
+                    <option value="pt-BR">Português (Brasil)</option>
+                    <option value="en">English</option>
+                  </select>
+                </label>
+                {!configured && (
+                  <p>
+                    {tr(
+                      "Configure an image API key in .env and restart Studio.",
+                    )}
+                  </p>
+                )}
                 <Btn className="blue w-full" onClick={() => M("")}>
-                  Concluir
+                  {tr("Done")}{" "}
                 </Btn>
               </>
             )}
             {modal === "approveSpin" && (
               <>
                 <p>
-                  Salvar a frente e enviá-la com os detalhes para a OpenAI? As 8
-                  vistas usam uma imagem paga em qualidade baixa. A frente
-                  aprovada fica salva mesmo se o giro falhar.
+                  {tr(
+                    "Save the front and send it with your notes to the configured image service? Generating all 8 views incurs one API charge.",
+                  )}{" "}
                 </p>
                 <Btn
                   className="blue w-full"
                   disabled={!options.data?.provider}
                   onClick={() => approve(true)}
                 >
-                  Confirmar e gerar
+                  {tr("Confirm and generate")}{" "}
                 </Btn>
               </>
             )}
             {modal === "pay" && (
               <>
                 <p>
-                  Enviar{" "}
-                  {target !== "master" ? "o desenho aprovado" : "a referência"}{" "}
-                  e os detalhes para a OpenAI e gerar {subject}? A API cobra uma
-                  imagem em qualidade baixa, separadamente da assinatura.{" "}
+                  {tr(
+                    "Send {{input}} and your notes to the configured image service to generate {{subject}}? This incurs one API charge.",
+                    {
+                      input:
+                        target !== "master"
+                          ? tr("the approved drawing")
+                          : tr("the reference"),
+                      subject,
+                    },
+                  )}{" "}
                   {spin &&
                     target === "master" &&
-                    "O giro usa uma segunda imagem paga, com confirmação após a revisão."}
+                    tr(
+                      "The turn requires a second paid image, confirmed after review.",
+                    )}
                 </p>
                 <Btn
                   className="blue w-full"
@@ -1074,13 +1170,13 @@ function Editor({
                     run(
                       () => generate(parameters),
                       target === "master"
-                        ? "Gerando desenho"
-                        : "Gerando " + subject,
+                        ? tr("Generating drawing")
+                        : tr("Generating") + " " + subject,
                       true,
                     )
                   }
                 >
-                  Confirmar e gerar
+                  {tr("Confirm and generate")}{" "}
                 </Btn>
               </>
             )}
@@ -1089,33 +1185,13 @@ function Editor({
                 <img
                   src={sourceUrl}
                   className="max-h-96 object-contain mx-auto"
-                  alt="Referência"
+                  alt={tr("Reference")}
                 />
                 <Btn
                   className="soft w-full mt-4"
                   onClick={() => pick("concept")}
                 >
-                  Trocar imagem
-                </Btn>
-              </>
-            )}
-            {modal === "prompt" && (
-              <>
-                <p>
-                  Anexe{" "}
-                  {target !== "master" ? "a frente aprovada" : "a referência"}{" "}
-                  ao pedido no seu agente e importe o PNG gerado.
-                </p>
-                <textarea readOnly value={prompt} rows={6} />
-                <Btn
-                  className="blue w-full mt-3"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(prompt);
-                    M("");
-                  }}
-                >
-                  <Copy />
-                  Copiar pedido
+                  {tr("Replace image")}{" "}
                 </Btn>
               </>
             )}
@@ -1128,7 +1204,7 @@ function Editor({
                     M("");
                   }}
                 >
-                  Imagem atual · {width} × {height}
+                  {tr("Current image ·")} {width} × {height}
                 </Btn>
                 {active && (
                   <Btn
@@ -1138,7 +1214,7 @@ function Editor({
                       M("");
                     }}
                   >
-                    8 vistas · 512 × 96
+                    {tr("8 views · 512 × 96")}
                   </Btn>
                 )}
               </div>

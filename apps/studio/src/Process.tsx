@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { motion } from "motion/react";
 import {
   Check,
@@ -8,12 +9,13 @@ import {
   Rotate3d,
 } from "lucide-react";
 import type { Step } from "./workflow";
-const stages = [
-  ["concept", "Conceito", Image],
-  ["drawing", "Desenho", PenTool],
-  ["sprite", "Sprite", Grid2X2],
-  ["spin", "Giro 360°", Rotate3d],
-] as const;
+const stages = () =>
+  [
+    ["concept", tr("Concept"), Image],
+    ["drawing", tr("Drawing"), PenTool],
+    ["sprite", "Sprite", Grid2X2],
+    ["spin", tr("360° turn"), Rotate3d],
+  ] as const;
 export function Process({
   step,
   ready,
@@ -26,8 +28,8 @@ export function Process({
   visit: (s: Step) => void;
 }) {
   return (
-    <nav className="process" aria-label="Etapas de criação">
-      {stages.map(([id, label, Icon], i) => {
+    <nav className="process" aria-label={tr("Creation steps")}>
+      {stages().map(([id, label, Icon], i) => {
         const current = step === id;
         const done = ready[id] && !current;
         return (

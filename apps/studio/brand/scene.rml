@@ -1,0 +1,112 @@
+<Rive version="1" kind="fragment">
+  <Artboard defaultStateMachineId="0:7" viewModelId="0:40" viewModelInstanceId="0:42" styleId="0:5" width="160" height="160" name="Ember" id="0:2">
+    <LayoutComponentStyle name="Artboard Style" id="0:5"/>
+    <Node name="Hop" x="80" y="88" id="0:14">
+      <Shape name="Blink" id="0:15">
+        <Rectangle x="-24" width="16" height="24"/>
+        <Rectangle x="24" width="16" height="24"/>
+        <Fill><SolidColor colorValue="FF191B21"/></Fill>
+      </Shape>
+      <Shape name="Ember">
+        <Rectangle width="112" height="64"/>
+        <Rectangle x="-32" y="-44" width="16" height="24"/>
+        <Rectangle x="32" y="-44" width="16" height="24"/>
+        <Rectangle y="-36" width="80" height="8"/>
+        <Rectangle x="-28" y="40" width="24" height="16"/>
+        <Rectangle x="28" y="40" width="24" height="16"/>
+        <Fill><SolidColor colorValue="FFFF925B"/></Fill>
+      </Shape>
+    </Node>
+    <Shape name="Spark" x="140" y="24" id="0:16">
+      <Rectangle width="8" height="24"/>
+      <Rectangle x="-8" width="8" height="8"/>
+      <Rectangle x="8" width="8" height="8"/>
+      <Fill><SolidColor colorValue="FF83F5D0"/></Fill>
+    </Shape>
+    <StateMachine name="Wake" id="0:7">
+      <StateMachineLayer name="Loop" id="0:8">
+        <AnyState x="200" y="-120"/>
+        <ExitState x="400" y="-120"/>
+        <EntryState><StateTransition stateToId="0:12"/></EntryState>
+        <AnimationState x="200" animationId="0:6" id="0:12">
+          <StateTransition stateToId="0:18">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyBoolean>
+                  <DataBindContext sourcePathIds="0:40-0:41" propertyKey="634"/>
+                </BindablePropertyBoolean>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueBooleanComparator value="true"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnimationState>
+        <AnimationState x="440" animationId="0:19" id="0:18"/>
+      </StateMachineLayer>
+    </StateMachine>
+    <LinearAnimation loopValue="1" duration="96" name="First light" id="0:6">
+      <KeyedObject objectId="0:14">
+        <KeyedProperty propertyKey="14">
+          <KeyFrameDouble value="88" interpolationType="1"/>
+          <KeyFrameDouble value="94" frame="6" interpolationType="1"/>
+          <KeyFrameDouble value="72" frame="16" interpolationType="1"/>
+          <KeyFrameDouble value="68" frame="21" interpolationType="1"/>
+          <KeyFrameDouble value="72" frame="26" interpolationType="1"/>
+          <KeyFrameDouble value="92" frame="36" interpolationType="1"/>
+          <KeyFrameDouble value="88" frame="41"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:15">
+        <KeyedProperty propertyKey="17">
+          <KeyFrameDouble value="1" frame="52" interpolationType="1"/>
+          <KeyFrameDouble value="0.25" frame="55" interpolationType="1"/>
+          <KeyFrameDouble value="1" frame="59"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:16">
+        <KeyedProperty propertyKey="14">
+          <KeyFrameDouble value="32" interpolationType="1"/>
+          <KeyFrameDouble value="16" frame="21" interpolationType="1"/>
+          <KeyFrameDouble value="32" frame="48"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+    <LinearAnimation loopValue="1" duration="288" name="Look around" id="0:19">
+      <KeyedObject objectId="0:14">
+        <KeyedProperty propertyKey="14"><KeyFrameDouble value="88"/></KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:16">
+        <KeyedProperty propertyKey="14"><KeyFrameDouble value="32"/></KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:15">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble value="0"/>
+          <KeyFrameDouble frame="28" value="0" interpolationType="1"/>
+          <KeyFrameDouble frame="34" value="10"/>
+          <KeyFrameDouble frame="85" value="10" interpolationType="1"/>
+          <KeyFrameDouble frame="93" value="0"/>
+          <KeyFrameDouble frame="158" value="0" interpolationType="1"/>
+          <KeyFrameDouble frame="165" value="-10"/>
+          <KeyFrameDouble frame="204" value="-10" interpolationType="1"/>
+          <KeyFrameDouble frame="211" value="0"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="17">
+          <KeyFrameDouble value="1"/>
+          <KeyFrameDouble frame="82" value="1" interpolationType="1"/>
+          <KeyFrameDouble frame="85" value="0.18"/>
+          <KeyFrameDouble frame="87" value="0.18" interpolationType="1"/>
+          <KeyFrameDouble frame="91" value="1"/>
+          <KeyFrameDouble frame="237" value="1" interpolationType="1"/>
+          <KeyFrameDouble frame="240" value="0.18"/>
+          <KeyFrameDouble frame="242" value="0.18" interpolationType="1"/>
+          <KeyFrameDouble frame="246" value="1"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+  <ViewModel defaultInstanceId="0:42" name="Brand" id="0:40">
+    <ViewModelPropertyBoolean name="header" id="0:41"/>
+    <ViewModelInstance exports="true" name="Default" id="0:42">
+      <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:41"/>
+    </ViewModelInstance>
+  </ViewModel>
+</Rive>

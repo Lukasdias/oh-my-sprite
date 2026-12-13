@@ -1,12 +1,17 @@
+import { Tooltips } from "../Tooltips";
+import { useTranslation } from "react-i18next";
+import { useEffect } from "react";
 import {
   createRootRoute,
   HeadContent,
   Scripts,
-  Outlet,
+  ClientOnly,
 } from "@tanstack/react-router";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { useState } from "react";
+import mark from "../ember.svg?url";
+import { Splash } from "../Splash";
 import css from "../style.css?url";
 export const Route = createRootRoute({
   head: () => ({
@@ -15,11 +20,19 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "oh-my-sprite" },
     ],
-    links: [{ rel: "stylesheet", href: css }],
+    links: [
+      { rel: "icon", type: "image/svg+xml", href: mark },
+      { rel: "stylesheet", href: css },
+    ],
   }),
   shellComponent: Root,
 });
 function Root({ children }: { children: React.ReactNode }) {
+  const { i18n } = useTranslation();
+  useEffect(() => {
+    const saved = localStorage.getItem("studio-language");
+    if (saved === "en" || saved === "pt-BR") void i18n.changeLanguage(saved);
+  }, [i18n]);
   const [client] = useState(
     () =>
       new QueryClient({
@@ -30,7 +43,7 @@ function Root({ children }: { children: React.ReactNode }) {
       }),
   );
   return (
-    <html lang="pt-BR">
+    <html lang={i18n.language}>
       <head>
         <HeadContent />
       </head>
@@ -45,7 +58,10 @@ function Root({ children }: { children: React.ReactNode }) {
               mass: 0.85,
             }}
           >
-            {children}
+            <ClientOnly fallback={<Splash />}>
+              {children}
+              <Tooltips />
+            </ClientOnly>
           </MotionConfig>
         </QueryClientProvider>
         <Scripts />
