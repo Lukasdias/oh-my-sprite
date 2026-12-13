@@ -30,9 +30,9 @@ The example suggests a white-haired character with amber goggles, an orange cape
 ## Delivery order
 
 1. Local deterministic processing and PNG fixtures.
-2. Native Aseprite round trip on Windows.
-3. Local API, job persistence and MCP client smoke test.
-4. Desktop comparison, history and export. Perform the visual review.
-5. Optional cloud BYOK and local ComfyUI adapters after separate integration tests.
+2. Shared SQLite history, local API and MCP.
+3. Browser studio with manual agent handoff, comparison and export.
+4. Project isolation, durable jobs and desktop packaging. Evaluate optional providers separately.
+5. Native Aseprite integration and Windows round trip when the editor is available.
 
-Defer animation, directional consistency, automatic body-part layers, account sync and a full pixel editor. Linux and macOS remain targets pending native tests.
+See [the MVP contract](mvp.md) for implemented behavior. Animation, directional consistency, automatic body-part layers and account sync remain outside this release.

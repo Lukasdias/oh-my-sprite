@@ -17,7 +17,8 @@
     "status": "planned"
   },
   "MCP-01": {
-    "status": "planned"
+    "status": "verified",
+    "test": "tests.test_studio.Studio.test_mcp"
   },
   "LOCAL-01": {
     "status": "planned"

@@ -1,10 +1,22 @@
 # oh-my-sprite
 
-A Windows-first workspace for turning concept art into editable Aseprite sprites.
+Local sprite conversion for Windows with a browser studio, FastAPI and an MCP server. No cloud account, provider key or Aseprite installation required.
 
-**Milestone 1 ? local PNG conversion.** Fit existing artwork to a transparent canvas, apply an alpha cutoff and limit visible colors. AI redraw, background removal, native Aseprite export, the desktop UI, API and MCP server are planned.
+![The studio comparing a mint robot with its converted PNG](docs/studio.png)
 
-## Convert a sprite
+## Try it on Windows
+
+1. Install Python 3.11+ (tested on 3.13) and double-click **Start Studio.cmd**. The first run creates a virtual environment and downloads dependencies. Keep the console open.
+2. Choose **Try sample** or import a PNG or JPEG. Adjust dimensions, colors, alpha cutoff and optional crop.
+3. Click **Convert sprite**, inspect at 1? or 8? and choose **Export PNG**. Reopen earlier conversions under Recent versions. Use Ctrl+C in the console to stop the service.
+
+For concept art, expand **Working from concept art?** to pin a reference and copy a prompt. Attach the concept to your own image agent and import its transparent redraw. The studio handles pixel conversion. It does not call a generation provider or remove backgrounds automatically.
+
+[Studio, API, storage and MCP setup](docs/mvp.md) ? [Product plan](docs/product.md) ? [Architecture proposal](docs/architecture.md)
+
+The browser MVP uses one local workspace and synchronous renders. Native Aseprite integration is deferred. Keep the private launch link and data directory out of shared files.
+
+## CLI conversion
 
 Run from the repository root in PowerShell with Python 3.11+ and Git. Replace artwork.png with your own static PNG or JPEG.
 
