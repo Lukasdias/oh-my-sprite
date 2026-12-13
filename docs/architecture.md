@@ -55,7 +55,9 @@ On startup, Studio takes one online SQLite backup per UTC day for each existing 
 
 Keep the service on a trusted machine. There is no login. FastAPI checks the Host header, rejects mismatched browser origins and blocks same-site and cross-site fetches to `/v1/`. Local programs can read saved work and supply the paid-request header themselves.
 
-Configure one provider in [the root environment](../.env.example). The [adapter](../packages/turn.py) uses `OPENAI_API_KEY` for `OMS_IMAGE_PROVIDER=openai` (default) or `GEMINI_API_KEY` for `gemini`. Restart the native process or recreate the Compose service after changes. The options endpoint checks configuration only. It cannot establish model access or available credit.
+Configure one provider in [the root environment](../.env.example). The [provider registry](../packages/providers.py) uses `OPENAI_API_KEY` for `OMS_IMAGE_PROVIDER=openai` (default) or `GEMINI_API_KEY` for `gemini`. Restart the native process or recreate the Compose service after changes. The options endpoint checks configuration only. It cannot establish model access or available credit.
+
+For queued jobs, the dispatch record includes the configured provider, model and optional `OMS_ESTIMATED_USD_PER_IMAGE` value. This is a user-supplied estimate per attempt, including attempts that later fail. The service does not fetch actual invoices. The history panel counts attempts within the most recent 100 jobs of the current project.
 
 Generation sends the applicable reference image and instructions to that provider. Local conversion, manual edits, sheet imports, map painting and exports require no provider key. Requests have no automatic provider fallback. If a request times out, check usage before retrying. Closing the tab or rejecting a result cannot undo a provider charge.
 

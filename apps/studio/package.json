@@ -4,7 +4,11 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint --deny-warnings . && oxlint --react-plugin -A all -D react/rules-of-hooks -D react/jsx-key -D react/jsx-no-duplicate-props .",
+    "lint:fix": "oxlint --fix ."
   },
   "dependencies": {
     "@rive-app/canvas": "2.59.0",
@@ -21,12 +25,15 @@
     "i18next": "27.2.12",
     "lucide-react": "^1.91.0",
     "motion": "^15.0.2",
-    "prettier": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "18.0.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vite": "^8.4.2"
+  },
+  "devDependencies": {
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0"
   }
 }

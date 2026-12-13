@@ -245,6 +245,13 @@ def run(url, tmp):
             page.wait_for_timeout(300)
             assert len(paid) == 1 and "style=high" in paid[0].request.url and "intensity=strong" in paid[0].request.url
             paid.pop().fulfill(body=png(grid), content_type="image/png")
+            click("Regenerate frame 1")
+            with page.expect_request("**/animations/generate*frame=1"):
+                click("Confirm and generate")
+            page.wait_for_function("() => document.querySelector('.clip-work').disabled")
+            assert len(paid) == 1 and paid[0].request.post_data_buffer == png(grid)
+            paid.pop().fulfill(body=png(grid), content_type="image/png")
+            click("Undo frame replacement")
             click("Reject sheet")
             assert len(api(url, "/v1/animations?source=" + dense["id"])) == 2
 

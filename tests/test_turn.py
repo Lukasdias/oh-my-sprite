@@ -82,8 +82,8 @@ class Turn(unittest.TestCase):
         self.assertNotIn("private input",result.text)
         post.assert_called_once()
 
-    @patch("packages.turn.openai.OpenAI")
-    @patch("packages.turn.httpx.post")
+    @patch("packages.providers.openai.OpenAI")
+    @patch("packages.providers.httpx.post")
     def test_provider_selection(self, google, openai):
         headers = {"X-OMS-Paid": "confirmed"}
         path = "/v1/turn/generate"

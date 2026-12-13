@@ -1,5 +1,7 @@
 """Local project catalog, online snapshots and a single-process generation queue."""
 import hashlib
+import math
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
@@ -9,7 +11,7 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from packages import studio
+from packages import providers, studio
 
 router = APIRouter(prefix="/v1")
 worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="generation")
@@ -29,6 +31,8 @@ def catalog():
             CREATE TABLE IF NOT EXISTS jobs (
                 id TEXT PRIMARY KEY, project TEXT, operation TEXT, fingerprint TEXT,
                 status TEXT, error TEXT, result BLOB, created TEXT DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS job_usage (
+                job TEXT PRIMARY KEY, provider TEXT, model TEXT, estimate_usd REAL);
             CREATE INDEX IF NOT EXISTS by_project ON jobs(project, created);
         """)
         yield db
@@ -156,6 +160,17 @@ def execute(key, work):
     with catalog() as db:
         if not db.execute("UPDATE jobs SET status='running' WHERE id=? AND status='queued'", (key,)).rowcount:
             return
+    def record(provider, model):
+        try:
+            estimate = float(os.getenv("OMS_ESTIMATED_USD_PER_IMAGE", ""))
+        except ValueError:
+            estimate = None
+        if estimate is not None and (not math.isfinite(estimate) or estimate < 0):
+            estimate = None
+        with catalog() as db:
+            db.execute("INSERT INTO job_usage VALUES (?,?,?,?)", (key, provider, model, estimate))
+
+    token = providers.on_dispatch.set(record)
     try:
         result = work().body
         status, error = "completed", None
@@ -163,6 +178,8 @@ def execute(key, work):
         result, status, error = None, "failed", str(exc.detail)
     except Exception:
         result, status, error = None, "failed", "generation_failed"
+    finally:
+        providers.on_dispatch.reset(token)
     with catalog() as db:
         db.execute("UPDATE jobs SET status=?,error=?,result=? WHERE id=? AND status='running'",
                    (status, error, result, key))
@@ -196,7 +213,8 @@ def submit(request: Request, body: bytes, work):
 def jobs():
     with catalog() as db:
         return [dict(r) for r in db.execute(
-            "SELECT id,operation,status,error,created FROM jobs WHERE project=? ORDER BY rowid DESC LIMIT 100",
+            """SELECT id,operation,status,error,created,provider,model,estimate_usd FROM jobs
+               LEFT JOIN job_usage ON job=id WHERE project=? ORDER BY jobs.rowid DESC LIMIT 100""",
             (studio.PROJECT.get(),))]
 
 

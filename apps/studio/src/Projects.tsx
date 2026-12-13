@@ -8,9 +8,7 @@ type Project = { id: string; name: string; archived: number };
 type Snapshot = { id: string; created: string };
 
 function openProject(id: string) {
-  location.assign(
-    id === "default" ? "/" : "/?project=" + encodeURIComponent(id),
-  );
+  location.assign(id === "default" ? "/" : "/?project=" + encodeURIComponent(id));
 }
 
 export function useProjects() {
@@ -65,10 +63,7 @@ export function Projects() {
     <fieldset className="project-tools" disabled={action.isPending}>
       <label className="language">
         {tr("Project")}
-        <select
-          value={projectId()}
-          onChange={(e) => openProject(e.target.value)}
-        >
+        <select value={projectId()} onChange={(e) => openProject(e.target.value)}>
           {projects.data
             ?.filter((p) => !p.archived)
             .map((p) => (
@@ -98,18 +93,14 @@ export function Projects() {
           <button
             className="soft"
             disabled={!target}
-            onClick={() =>
-              action.mutate("projects/" + projectId() + "?name=" + target)
-            }
+            onClick={() => action.mutate("projects/" + projectId() + "?name=" + target)}
           >
             {tr("Rename")}
           </button>
           <button
             className="soft"
             disabled={!target}
-            onClick={() =>
-              action.mutate("projects?duplicate=true&name=" + target)
-            }
+            onClick={() => action.mutate("projects?duplicate=true&name=" + target)}
           >
             {tr("Duplicate")}
           </button>
@@ -121,9 +112,7 @@ export function Projects() {
               <span className="truncate">{p.name}</span>
               <button
                 className="soft"
-                onClick={() =>
-                  action.mutate("projects/" + p.id + "?archived=" + !p.archived)
-                }
+                onClick={() => action.mutate("projects/" + p.id + "?archived=" + !p.archived)}
               >
                 {p.archived ? tr("Unarchive") : tr("Archive")}
               </button>
@@ -132,11 +121,7 @@ export function Projects() {
       </details>
       <details>
         <summary>{tr("Backups")}</summary>
-        <p>
-          {tr(
-            "Backups include saved artwork and maps. Restore opens a new project.",
-          )}
-        </p>
+        <p>{tr("Backups include saved artwork and maps. Restore opens a new project.")}</p>
         <button className="blue" onClick={() => action.mutate("backups")}>
           {tr("Back up now")}
         </button>
@@ -150,11 +135,7 @@ export function Projects() {
                   "projects?backup=" +
                     b.id +
                     "&name=" +
-                    encodeURIComponent(
-                      (current?.name || "Studio").slice(0, 55) +
-                        " " +
-                        b.created,
-                    ),
+                    encodeURIComponent((current?.name || "Studio").slice(0, 55) + " " + b.created),
                 )
               }
             >
@@ -165,6 +146,13 @@ export function Projects() {
       </details>
       <details>
         <summary>{tr("Generation history")}</summary>
+        {!!jobs.data?.length && (
+          <p>
+            {tr("Provider attempts in recent history: {{count}}", {
+              count: jobs.data.filter((j) => j.provider).length,
+            })}
+          </p>
+        )}
         {!jobs.data?.length && <p>{tr("No generations yet")}</p>}
         {jobs.data?.map((j) => (
           <div className="language" key={j.id}>
@@ -180,9 +168,13 @@ export function Projects() {
               </strong>{" "}
               · {states[j.status]}
               <small className="block">{j.created} UTC</small>
-              {j.error && (
-                <small>{tr("Check provider usage before retrying.")}</small>
+              {j.model && <small className="block">{j.model}</small>}
+              {j.estimate_usd != null && (
+                <small>
+                  {tr("Estimated USD {{amount}} per attempt", { amount: j.estimate_usd })}
+                </small>
               )}
+              {j.error && <small>{tr("Check provider usage before retrying.")}</small>}
             </div>
             {j.status === "completed" && (
               <button
@@ -193,10 +185,7 @@ export function Projects() {
               </button>
             )}
             {j.status === "queued" && (
-              <button
-                className="soft"
-                onClick={() => action.mutate("jobs/" + j.id + "/cancel")}
-              >
+              <button className="soft" onClick={() => action.mutate("jobs/" + j.id + "/cancel")}>
                 {tr("Cancel")}
               </button>
             )}

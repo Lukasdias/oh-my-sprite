@@ -24,10 +24,8 @@ export function Tooltips() {
       set(null);
     }
     function enter(event: Event) {
-      if (event instanceof PointerEvent && event.pointerType === "touch")
-        return;
-      const el =
-        event.target instanceof Element ? event.target.closest(selector) : null;
+      if (event instanceof PointerEvent && event.pointerType === "touch") return;
+      const el = event.target instanceof Element ? event.target.closest(selector) : null;
       if (current === el) return;
       hide();
       if (!el) return;
@@ -49,10 +47,7 @@ export function Tooltips() {
             text,
             above,
             host: el.closest("dialog") ?? document.body,
-            x: Math.min(
-              innerWidth - margin,
-              Math.max(margin, box.left + box.width / 2),
-            ),
+            x: Math.min(innerWidth - margin, Math.max(margin, box.left + box.width / 2)),
             y: above ? box.top - 9 : box.bottom + 9,
           });
         },
@@ -60,11 +55,7 @@ export function Tooltips() {
       );
     }
     function leave(event: MouseEvent | FocusEvent) {
-      if (
-        event.relatedTarget instanceof Node &&
-        current?.contains(event.relatedTarget)
-      )
-        return;
+      if (event.relatedTarget instanceof Node && current?.contains(event.relatedTarget)) return;
       hide();
     }
     function escape(e: KeyboardEvent) {
@@ -105,9 +96,7 @@ export function Tooltips() {
             style={{
               left: tip.x,
               top: tip.y,
-              transform: tip.above
-                ? "translate(-50%,-100%)"
-                : "translateX(-50%)",
+              transform: tip.above ? "translate(-50%,-100%)" : "translateX(-50%)",
             }}
           >
             <motion.div

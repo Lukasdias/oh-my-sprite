@@ -35,6 +35,9 @@ Import a 4 × 4 sheet or generate one. Inspect the seam warnings before acceptin
 | ID | Observable result |
 |---|---|
 | DB-01 | A newer database schema blocks writes without changing the version or inserting artwork. Invalid parameters return field locations. |
+| QA-01 | Local sheet checks flag duplicate, edge-touching and strongly mirrored synthetic poses without a provider call. |
+| FRAME-01 | Only the requested grid cell changes on replacement. Invalid frames and missing confirmation make no paid call. No clip is saved before approval. |
+| USAGE-01 | Two identical submissions with the same job key produce a single provider attempt and preserve the configured estimate. |
 | PROJ-01 | Projects isolate image IDs and histories. Archiving blocks access until restored. |
 | BACKUP-01 | Restoring a snapshot creates a separate historical copy. Daily startup backups run once per day. |
 | QUEUE-01 | Duplicate submissions share one provider call. Queued work can be cancelled. A running request cannot be cancelled and completed results survive recovery. |

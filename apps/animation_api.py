@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request, Header, HTTPException, Query, Response
 
 from apps.reliability import submit
 from apps.turn_api import Upload, image_errors
-from packages import animation, turn
+from packages import animation, quality, turn
 
 animations = APIRouter(prefix="/v1/animations")
 Action = Literal["idle", "walk", "run", "jump", "attack", "hurt"]
@@ -25,7 +25,7 @@ def history(source: Annotated[str, Query(min_length=1)]):
 def options():
     """Motion catalog for clients. Frame counts and defaults come from the server."""
     return {action: {"frames": len(poses), "playback": animation.PLAYBACK[action],
-                     "styles": list(animation.STYLES[action])}
+                     "styles": list(animation.STYLES[action]), "poses": list(poses)}
             for action, poses in animation.POSES.items()}
 
 
@@ -36,10 +36,16 @@ def prompt(action: Action, direction: Direction, style: str = "",
         return {"prompt": animation.instructions(action, direction, style, intensity, notes)}
 
 
+@animations.post("/check")
+def check(body: Upload, source: str, action: Action, direction: Direction):
+    with image_errors():
+        return quality.analyze(body, animation.reference(source, direction), action)
+
+
 @animations.post("/generate")
-def generate(request: Request, source: str, action: Action, direction: Direction, style: str = "",
+def generate(request: Request, body: Upload, source: str, action: Action, direction: Direction, style: str = "",
              intensity: Intensity = "normal", notes: Notes = "",
-             paid: Annotated[str | None, Header(alias="X-OMS-Paid")] = None):
+             frame: int | None = None, paid: Annotated[str | None, Header(alias="X-OMS-Paid")] = None):
     if paid != "confirmed":
         raise HTTPException(403, "Confirm the provider request first")
 
@@ -47,11 +53,14 @@ def generate(request: Request, source: str, action: Action, direction: Direction
         with image_errors():
             text = animation.instructions(action, direction, style, intensity, notes)
             sprite = animation.reference(source, direction)
+            if frame is not None:
+                updated = quality.replace(body, sprite, action, direction, frame, style, intensity, notes)
+                return Response(updated, media_type="image/png")
             size = "1024x1536" if len(animation.POSES[action]) == 4 else "1536x1024"
             data = turn.edit(animation.png(sprite), text, size)
             return Response(data, media_type="image/png")
 
-    return submit(request, b"", work)
+    return submit(request, body, work)
 
 
 @animations.post("")

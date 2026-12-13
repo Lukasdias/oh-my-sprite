@@ -54,8 +54,7 @@ function transition(state: State, event: Event): State {
       return {
         step: isSheet(event.version) ? "spin" : "sprite",
         output: event.version,
-        front:
-          event.version.name === "Approved master" ? event.version : undefined,
+        front: event.version.name === "Approved master" ? event.version : undefined,
       };
     case "visit":
       return { ...state, step: event.step };
@@ -71,18 +70,11 @@ function transition(state: State, event: Event): State {
   }
 }
 
-export async function saveDrawing(
-  source: Blob,
-  drawing: Blob,
-  parent?: string,
-) {
+export async function saveDrawing(source: Blob, drawing: Blob, parent?: string) {
   const form = new FormData();
   form.append("concept", source, "concept");
   form.append("drawing", drawing, "drawing.png");
-  return request<Version>(
-    "turn/save" + (parent ? "?parent=" + parent : ""),
-    form,
-  );
+  return request<Version>("turn/save" + (parent ? "?parent=" + parent : ""), form);
 }
 
 export function useWorkflow(file?: File) {
@@ -93,16 +85,10 @@ export function useWorkflow(file?: File) {
   });
   const { step, output } = state;
   const sheet = output && isSheet(output) ? output : undefined;
-  const linked = useQuery(
-    frontQuery(!state.front ? sheet?.master_id : undefined),
-  );
+  const linked = useQuery(frontQuery(!state.front ? sheet?.master_id : undefined));
   const master = state.front ?? linked.data;
-  const original = useQuery(
-    originalQuery(!state.source ? master?.concept_id : undefined),
-  );
-  const approved = useQuery(
-    originalQuery(!state.drawing ? master?.asset_id : undefined),
-  );
+  const original = useQuery(originalQuery(!state.source ? master?.concept_id : undefined));
+  const approved = useQuery(originalQuery(!state.drawing ? master?.asset_id : undefined));
   const source = state.source ?? original.data;
   const drawing = state.drawing ?? approved.data;
   const sprite = master ?? (!sheet ? output : undefined);
@@ -112,8 +98,7 @@ export function useWorkflow(file?: File) {
     sprite: !!sprite,
     spin: !!sheet,
   };
-  const version =
-    step === "spin" ? sheet : step === "sprite" ? sprite : undefined;
+  const version = step === "spin" ? sheet : step === "sprite" ? sprite : undefined;
   return {
     step,
     ready,

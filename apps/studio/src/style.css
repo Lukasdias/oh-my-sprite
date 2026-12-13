@@ -2,12 +2,7 @@
 @source "./**/*.tsx";
 @source "./**/*.ts";
 :root {
-  font-family:
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #e1e3e9;
   background: #191b21;
   color-scheme: dark;
@@ -246,8 +241,7 @@ small {
   overflow: hidden;
 }
 .checks {
-  background: repeating-conic-gradient(#333740 0 25%, #30343d 0 50%) 0 0/32px
-    32px;
+  background: repeating-conic-gradient(#333740 0 25%, #30343d 0 50%) 0 0/32px 32px;
 }
 .paper {
   background: #ebe9e5;
@@ -295,17 +289,15 @@ small {
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(90deg, #696d79 0 1px, transparent 1px 80px) center
-      bottom/100% 9px no-repeat,
-    repeating-linear-gradient(90deg, #444751 0 1px, transparent 1px 10px) center
-      bottom/100% 4px no-repeat;
+    repeating-linear-gradient(90deg, #696d79 0 1px, transparent 1px 80px) center bottom/100% 9px
+      no-repeat,
+    repeating-linear-gradient(90deg, #444751 0 1px, transparent 1px 10px) center bottom/100% 4px
+      no-repeat;
 }
 .sideRule:after {
   background:
-    repeating-linear-gradient(#696d79 0 1px, transparent 1px 80px) right
-      center/9px 100% no-repeat,
-    repeating-linear-gradient(#444751 0 1px, transparent 1px 10px) right
-      center/4px 100% no-repeat;
+    repeating-linear-gradient(#696d79 0 1px, transparent 1px 80px) right center/9px 100% no-repeat,
+    repeating-linear-gradient(#444751 0 1px, transparent 1px 10px) right center/4px 100% no-repeat;
 }
 .art img {
   width: 100%;
@@ -436,7 +428,8 @@ dialog::backdrop {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
-.concept-file, .concept-choice button {
+.concept-file,
+.concept-choice button {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -909,8 +902,7 @@ main {
   overflow: hidden;
   min-width: 0;
   min-height: 0;
-  background: repeating-conic-gradient(#333740 0 25%, #30343d 0 50%) 0 0/32px
-    32px;
+  background: repeating-conic-gradient(#333740 0 25%, #30343d 0 50%) 0 0/32px 32px;
   container-type: size;
 }
 .animStage img {
@@ -1708,12 +1700,75 @@ button[aria-busy="true"] {
   justify-content: center;
 }
 
-.popup:has(.project-tools) { max-height: 88dvh; overflow-y: auto; width: min(440px, 94vw); }
-.project-tools { display: grid; gap: 8px; min-width: 0; margin-bottom: 12px; }
-.project-tools details { background: #191c22; border: 1px solid #383e49; border-radius: 8px; padding: 10px; }
-.project-tools summary { cursor: pointer; font-weight: 600; }
-.project-tools details[open] summary { margin-bottom: 10px; }
-.project-tools select { max-width: 65%; }
-.project-tools input { width: 100%; background: #101318; padding: 9px; border-radius: 6px; margin-bottom: 8px; }
-.project-tools .language { gap: 8px; margin: 6px 0; }
-.project-tools button { padding: 6px 10px; }
+.popup:has(.project-tools) {
+  max-height: 88dvh;
+  overflow-y: auto;
+  width: min(440px, 94vw);
+}
+.project-tools {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 12px;
+}
+.project-tools details {
+  background: #191c22;
+  border: 1px solid #383e49;
+  border-radius: 8px;
+  padding: 10px;
+}
+.project-tools summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.project-tools details[open] summary {
+  margin-bottom: 10px;
+}
+.project-tools select {
+  max-width: 65%;
+}
+.project-tools input {
+  width: 100%;
+  background: #101318;
+  padding: 9px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+.project-tools .language {
+  gap: 8px;
+  margin: 6px 0;
+}
+.project-tools button {
+  padding: 6px 10px;
+}
+
+.pose-plan {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  background: #171a20;
+  border: 1px solid #383d48;
+  border-radius: 8px;
+  margin: 10px 0;
+}
+.pose-plan summary {
+  cursor: pointer;
+}
+.pose-plan li {
+  padding: 3px 0;
+}
+.pose-grid {
+  display: grid;
+  gap: 5px;
+}
+.pose-grid button {
+  background: #303541;
+  min-height: 32px;
+  justify-content: center;
+}
+.pose-grid button.flagged {
+  color: #ffc478;
+}
+.pose-grid button[aria-pressed="true"] {
+  outline: 2px solid #78afff;
+}

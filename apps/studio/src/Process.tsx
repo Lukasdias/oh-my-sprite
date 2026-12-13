@@ -1,13 +1,6 @@
 import { tr } from "./i18n";
 import { motion } from "motion/react";
-import {
-  Check,
-  ChevronRight,
-  Image,
-  PenTool,
-  Grid2X2,
-  Rotate3d,
-} from "lucide-react";
+import { Check, ChevronRight, Image, PenTool, Grid2X2, Rotate3d } from "lucide-react";
 import type { Step } from "./workflow";
 const stages = () =>
   [
@@ -42,14 +35,8 @@ export function Process({
               onClick={() => visit(id)}
               whileTap={ready[id] ? { scale: 0.97 } : undefined}
             >
-              {current && (
-                <motion.span className="here" layoutId="step-marker" />
-              )}
-              {done ? (
-                <Check aria-hidden className="done" />
-              ) : (
-                <Icon aria-hidden />
-              )}
+              {current && <motion.span className="here" layoutId="step-marker" />}
+              {done ? <Check aria-hidden className="done" /> : <Icon aria-hidden />}
               <span>{label}</span>
             </motion.button>
           </div>
