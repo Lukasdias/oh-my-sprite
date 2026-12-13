@@ -86,7 +86,8 @@ def gemini_edit(key, reference, mime, instructions, size, background="transparen
     except httpx.HTTPError:
         raise ValueError("Unable to connect to Gemini.") from None
     except (AttributeError, KeyError, StopIteration, TypeError, ValueError, OSError, Image.DecompressionBombError):
-        raise ValueError("Gemini did not return a valid transparent PNG.") from None
+        kind = "transparent PNG" if background == "transparent" else "PNG"
+        raise ValueError(f"Gemini did not return a valid {kind}.") from None
 
 
 def edit(reference, instructions, size, background="transparent"):

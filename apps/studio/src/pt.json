@@ -381,5 +381,11 @@
   "stacked": "empilhados",
   "{{count}} edges may not connect.": "{{count}} bordas podem não se conectar.",
   "{{count}} edges may not connect. Highlighted tiles need a look.": "{{count}} bordas podem não se conectar. Confira os tiles destacados.",
-  "{{size}} px tiles · {{colors}} colors": "Tiles de {{size}} px · {{colors}} cores"
+  "{{size}} px tiles · {{colors}} colors": "Tiles de {{size}} px · {{colors}} cores",
+  "Tileset saved. Save the map, then choose the new tileset.": "Tileset salvo. Salve o mapa e depois escolha o novo tileset.",
+  "Top-down tiles must be fully opaque. Remove transparent pixels.": "Tiles vistos de cima precisam ser totalmente opacos. Remova os pixels transparentes.",
+  "Use a sheet of 16 square tiles in 4 columns and 4 rows.": "Use uma folha com 16 tiles quadrados em 4 colunas e 4 linhas.",
+  "Tile {{n}} is empty. Every tile except the first needs ground.": "O tile {{n}} está vazio. Todos os tiles, exceto o primeiro, precisam de chão.",
+  "This map belongs to another tileset. Reload and try again.": "Este mapa pertence a outro tileset. Recarregue e tente de novo.",
+  "The image service returned an unusable image. Check usage before trying again.": "O serviço de imagem devolveu uma imagem inutilizável. Verifique o uso antes de tentar de novo."
 }

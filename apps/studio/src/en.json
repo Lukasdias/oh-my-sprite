@@ -381,5 +381,11 @@
   "stacked": "stacked",
   "{{count}} edges may not connect.": "{{count}} edges may not connect.",
   "{{count}} edges may not connect. Highlighted tiles need a look.": "{{count}} edges may not connect. Highlighted tiles need a look.",
-  "{{size}} px tiles · {{colors}} colors": "{{size}} px tiles · {{colors}} colors"
+  "{{size}} px tiles · {{colors}} colors": "{{size}} px tiles · {{colors}} colors",
+  "Tileset saved. Save the map, then choose the new tileset.": "Tileset saved. Save the map, then choose the new tileset.",
+  "Top-down tiles must be fully opaque. Remove transparent pixels.": "Top-down tiles must be fully opaque. Remove transparent pixels.",
+  "Use a sheet of 16 square tiles in 4 columns and 4 rows.": "Use a sheet of 16 square tiles in 4 columns and 4 rows.",
+  "Tile {{n}} is empty. Every tile except the first needs ground.": "Tile {{n}} is empty. Every tile except the first needs ground.",
+  "This map belongs to another tileset. Reload and try again.": "This map belongs to another tileset. Reload and try again.",
+  "The image service returned an unusable image. Check usage before trying again.": "The image service returned an unusable image. Check usage before trying again."
 }

@@ -117,6 +117,34 @@ def run(url, tmp):
             [saved] = get(url + "/v1/tilemaps?tileset=" + ts["id"])
             assert saved["terrain"][0][:7] == "1111111" and saved["terrain"][1][:7] == "1111111", saved["terrain"][:2]
 
+            # Resizing keeps painted corners; undo and redo restore size and terrain together.
+            width = page.get_by_label("Width")
+            width.fill("30")
+            width.press("Enter")
+            expect(canvas).to_have_attribute("width", str(30 * 16))
+            click("Undo (Ctrl+Z)")
+            expect(width).to_have_value("24")
+            expect(canvas).to_have_attribute("width", str(24 * 16))
+            expect(page.get_by_text("Unsaved changes. Save to export.")).to_have_count(0)
+            click("Redo (Ctrl+Shift+Z)")
+            expect(width).to_have_value("30")
+            # Unsaved edits survive a tileset review and a trip to the sprite editor.
+            upload("Import sheet", tmp / "broken.png")
+            expect(page.locator(".tile-review")).to_be_visible()
+            click("Reject")
+            click("Sprite editor")
+            expect(page.locator(".art img")).to_be_visible()
+            page.keyboard.press(" ")
+            click("Tiles")
+            expect(width).to_have_value("30")
+            expect(page.get_by_text("Unsaved changes. Save to export.")).to_be_visible()
+            click("Save map version")
+            expect(page.get_by_text("Unsaved changes. Save to export.")).to_have_count(0)
+            latest = get(url + "/v1/tilemaps?tileset=" + ts["id"])[0]
+            assert (latest["width"], latest["parent"]) == (30, saved["id"]), latest
+            assert all(len(r) == 31 for r in latest["terrain"]) and latest["terrain"][0][:7] == "1111111"
+            assert latest["terrain"][0][24:] == latest["terrain"][0][24] * 7
+
             zoom = page.locator(".map-tools .pe-zoom span")
             before = zoom.inner_text()
             page.mouse.move(box["x"] + 30, box["y"] + 30)
@@ -132,7 +160,7 @@ def run(url, tmp):
                 names = sorted(z.namelist())
                 assert sorted(n.rsplit(".", 1)[1] for n in names) == ["png", "tmj", "tmx", "tsx"], names
                 tmj = json.loads(z.read(next(n for n in names if n.endswith(".tmj"))))
-                assert (tmj["width"], tmj["height"], len(tmj["layers"][0]["data"])) == (24, 14, 336)
+                assert (tmj["width"], tmj["height"], len(tmj["layers"][0]["data"])) == (30, 14, 420)
             page.screenshot(path=OUT / "tiles-map.png")
 
             # Paid platformer generation: concept bytes, parameters and header, then accept.

@@ -53,6 +53,54 @@ type Tilemap = {
   created: string;
 };
 type Draft = { id?: string; width: number; height: number; terrain: string[] };
+type Snapshot = Omit<Draft, "id">;
+
+/** Pad or crop corner rows, repeating the last corner so painted terrain is kept. */
+function resize(terrain: string[], width: number, height: number) {
+  return Array.from({ length: height + 1 }, (_, j) => {
+    const row = terrain[Math.min(j, terrain.length - 1)];
+    return row.slice(0, width + 1).padEnd(width + 1, row[row.length - 1]);
+  });
+}
+
+function Dim({
+  label,
+  value,
+  max,
+  disabled,
+  commit,
+}: {
+  label: string;
+  value?: number;
+  max: number;
+  disabled: boolean;
+  commit: (n: number) => void;
+}) {
+  const [text, setText] = useState(String(value ?? ""));
+  useEffect(() => setText(String(value ?? "")), [value]);
+  const apply = () => {
+    const n = Math.round(+text);
+    if (!text.trim() || !Number.isFinite(n) || value === undefined) return setText(String(value ?? ""));
+    const clamped = Math.min(max, Math.max(1, n));
+    setText(String(clamped));
+    if (clamped !== value) commit(clamped);
+  };
+  return (
+    <label className="dim">
+      {label}
+      <input
+        type="number"
+        min={1}
+        max={max}
+        disabled={disabled}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={apply}
+        onKeyDown={(e) => e.key === "Enter" && apply()}
+      />
+    </label>
+  );
+}
 type Candidate = {
   sheet: Blob;
   kind: Kind;
@@ -139,6 +187,8 @@ export function Tiles({ concept: initial, configured, tabId, visible, close }: P
   const [asking, ask] = useState(false);
   const [candidate, setCandidate] = useState<Candidate>();
   const [selected, select] = useState<string>();
+  const [mapDirty, setMapDirty] = useState(false);
+  const [notice, setNotice] = useState("");
   const conceptInput = useRef<HTMLInputElement>(null);
   const sheetInput = useRef<HTMLInputElement>(null);
   const tileset = sets.data?.find((t) => t.id === selected) ?? sets.data?.[0];
@@ -191,7 +241,9 @@ export function Tiles({ concept: initial, configured, tabId, visible, close }: P
         const saved = await request<Tileset>("tilesets?" + params, c.sheet);
         await client.invalidateQueries({ queryKey: ["tiles", "sets"] });
         setCandidate(undefined);
-        select(saved.id);
+        // Switching tilesets would drop unsaved map edits; keep the current map open.
+        if (mapDirty) setNotice(tr("Tileset saved. Save the map, then choose the new tileset."));
+        else select(saved.id);
       },
     });
   }
@@ -362,8 +414,13 @@ export function Tiles({ concept: initial, configured, tabId, visible, close }: P
               {error}
             </p>
           )}
+          {notice && (
+            <p role="status" className="mt-3">
+              {notice}
+            </p>
+          )}
         </aside>
-        {candidate ? (
+        {candidate && (
           <Review
             candidate={candidate}
             busy={busy}
@@ -373,12 +430,18 @@ export function Tiles({ concept: initial, configured, tabId, visible, close }: P
             onAccept={accept}
             onReject={() => setCandidate(undefined)}
           />
-        ) : tileset && options.data ? (
+        )}
+        {tileset && options.data ? (
           <Maps
             key={tileset.id}
+            hidden={!!candidate}
+            onDirty={setMapDirty}
             tileset={tileset}
             sets={sets.data ?? []}
-            select={select}
+            select={(id) => {
+              setNotice("");
+              select(id);
+            }}
             max={options.data.max_map}
             busy={busy}
             status={status}
@@ -388,7 +451,7 @@ export function Tiles({ concept: initial, configured, tabId, visible, close }: P
               local.mutate({ label, task });
             }}
           />
-        ) : (
+        ) : candidate ? null : (
           <div className="tiles-empty">
             {sets.isLoading || options.isLoading ? (
               <span className="loading-line">
@@ -503,7 +566,11 @@ function Review({
   );
 }
 
+const MAX_ZOOM = 16;
+
 function Maps({
+  hidden,
+  onDirty,
   tileset,
   sets,
   select,
@@ -513,6 +580,8 @@ function Maps({
   visible,
   run,
 }: {
+  hidden: boolean;
+  onDirty: (dirty: boolean) => void;
   tileset: Tileset;
   sets: Tileset[];
   select: (id: string) => void;
@@ -536,8 +605,8 @@ function Maps({
   const [zoom, setZoom] = useState(0);
   const [area, setArea] = useState([800, 500]);
   const [seed, setSeed] = useState(1);
-  const undo = useRef<string[][]>([]);
-  const redo = useRef<string[][]>([]);
+  const undo = useRef<Snapshot[]>([]);
+  const redo = useRef<Snapshot[]>([]);
   const [, bump] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const atlas = useRef<HTMLImageElement>(null);
@@ -549,8 +618,7 @@ function Maps({
         const result = await request<{ terrain: string[] }>(
           `tilemaps/sample?tileset=${tileset.id}&width=${width}&height=${height}&seed=${s}`,
         );
-        undo.current = draft ? [...undo.current, draft.terrain] : [];
-        redo.current = [];
+        if (draft) remember();
         setDraft((d) => ({ id: d?.id, width, height, terrain: result.terrain }));
       }),
     [tileset.id, draft],
@@ -566,9 +634,20 @@ function Maps({
 
   const tiles = useMemo(() => (draft ? autotile(draft.terrain) : []), [draft]);
   const dirty = !!draft && JSON.stringify(draft.terrain) !== saved;
+  useEffect(() => onDirty(dirty), [dirty]);
+  useEffect(() => () => onDirty(false), []);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const s = tileset.size;
   const fit = draft
-    ? Math.max(1, Math.floor(Math.min((area[0] - 40) / (draft.width * s), (area[1] - 40) / (draft.height * s))))
+    ? Math.min(
+        MAX_ZOOM,
+        Math.max(1, Math.floor(Math.min((area[0] - 40) / (draft.width * s), (area[1] - 40) / (draft.height * s)))),
+      )
     : 1;
   const scale = zoom || fit;
   const zoomRef = useRef(scale);
@@ -603,15 +682,31 @@ function Maps({
     );
     if (rows.some((r, j) => r !== draft.terrain[j])) change(rows);
   }
+  function snapshot(): Snapshot | undefined {
+    return draft && { width: draft.width, height: draft.height, terrain: draft.terrain };
+  }
+  function remember() {
+    const snap = snapshot();
+    if (!snap) return;
+    undo.current.push(snap);
+    redo.current = [];
+  }
   function history(from: typeof undo, to: typeof undo) {
     const state = from.current.pop();
-    if (!state || !draft) return;
-    to.current.push(draft.terrain);
-    change(state);
+    const current = snapshot();
+    if (!state || !current) return;
+    to.current.push(current);
+    setDraft((d) => d && { ...d, ...state });
+    bump((n) => n + 1);
+  }
+  function resizeTo(width: number, height: number) {
+    if (!draft) return;
+    remember();
+    setDraft({ ...draft, width, height, terrain: resize(draft.terrain, width, height) });
     bump((n) => n + 1);
   }
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || hidden) return;
     const key = (e: KeyboardEvent) => {
       if ((e.target as Element).closest("input,textarea,select")) return;
       const k = e.key.toLowerCase();
@@ -634,7 +729,7 @@ function Maps({
     if (!el) return;
     const obs = new ResizeObserver(([e]) => setArea([e.contentRect.width, e.contentRect.height]));
     obs.observe(el);
-    const off = wheelZoom(el, (d) => setZoom(Math.min(8, Math.max(1, zoomRef.current + d))));
+    const off = wheelZoom(el, (d) => setZoom(Math.min(MAX_ZOOM, Math.max(1, zoomRef.current + d))));
     return () => {
       obs.disconnect();
       off();
@@ -645,13 +740,10 @@ function Maps({
     if (!draft) return;
     const body = { tileset: tileset.id, width: draft.width, height: draft.height, terrain: draft.terrain, parent: draft.id };
     run(tr("Saving map"), async () => {
-      const res = await fetch("/v1/tilemaps", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw Error(tr("Could not save the map. Check its size and try again."));
-      const map: Tilemap = await res.json();
+      const map = await request<Tilemap>(
+        "tilemaps",
+        new Blob([JSON.stringify(body)], { type: "application/json" }),
+      );
       setDraft((d) => d && { ...d, id: map.id });
       setSaved(JSON.stringify(map.terrain));
       await client.invalidateQueries({ queryKey: ["tiles", "maps", tileset.id] });
@@ -663,23 +755,16 @@ function Maps({
   }
   const terrains = tileset.terrains;
   const sizeInput = (dim: "width" | "height") => (
-    <label className="dim">
-      {dim === "width" ? tr("Width") : tr("Height")}
-      <input
-        type="number"
-        min={1}
-        max={max}
-        disabled={busy}
-        value={draft?.[dim] ?? ""}
-        onChange={(e) => {
-          const n = Math.min(max, Math.max(1, Math.round(+e.target.value || 1)));
-          if (draft) sample(dim === "width" ? n : draft.width, dim === "height" ? n : draft.height, seed);
-        }}
-      />
-    </label>
+    <Dim
+      label={dim === "width" ? tr("Width") : tr("Height")}
+      value={draft?.[dim]}
+      max={max}
+      disabled={busy || !draft}
+      commit={(n) => draft && resizeTo(dim === "width" ? n : draft.width, dim === "height" ? n : draft.height)}
+    />
   );
   return (
-    <section className="tile-maps">
+    <section className="tile-maps" hidden={hidden} style={hidden ? { display: "none" } : undefined}>
       <div className="map-tools" role="toolbar" aria-label={tr("Map tools")}>
         <div className="segment" role="group" aria-label={tr("Brush")}>
           {([1, 0] as const).map((v) => (
@@ -724,7 +809,7 @@ function Maps({
             <Minus />
           </button>
           <span>{scale * 100}%</span>
-          <button aria-label={tr("Zoom in")} onClick={() => setZoom(Math.min(8, scale + 1))}>
+          <button aria-label={tr("Zoom in")} onClick={() => setZoom(Math.min(MAX_ZOOM, scale + 1))}>
             <Plus />
           </button>
         </div>
@@ -752,8 +837,7 @@ function Maps({
                   onPointerDown={(e) => {
                     if (busy) return;
                     e.currentTarget.setPointerCapture(e.pointerId);
-                    undo.current.push(draft.terrain);
-                    redo.current = [];
+                    remember();
                     painting.current = true;
                     stamp(e);
                   }}

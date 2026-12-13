@@ -122,9 +122,11 @@ Isometric sets are not supported yet.
   300). It returns the exact instructions, with one corner line per tile.
 - POST /v1/tiles/generate takes the concept PNG as the body plus the same parameters and
   requires X-OMS-Paid set to confirmed. It sends one 1024×1024 request (opaque background for
-  top-down, transparent for platformer) and returns an unsaved candidate: the cleaned atlas,
-  the color count and a seam report. The concept is used for style only.
-- POST /v1/tiles/check processes an imported 4 × 4 sheet the same way without a request.
+  top-down, transparent for platformer) and returns the provider's sheet as an unsaved PNG.
+  The concept is used for style only.
+- POST /v1/tiles/check takes a generated or imported 4 × 4 sheet without a request. It returns
+  the cleaned atlas as a data URL, the color count and a seam report. Top-down sheets must be
+  fully opaque. Platformer alpha is thresholded at 128.
 - POST /v1/tilesets saves an accepted sheet as a new record. Tiles share one palette of at most
   32 colors with hard alpha. GET /v1/tilesets lists them. /png and /tsx return the atlas and a
   Tiled tileset with a corner Wang set.

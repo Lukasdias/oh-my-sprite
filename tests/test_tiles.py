@@ -81,7 +81,9 @@ class Tiles(unittest.TestCase):
         self.assertEqual(air.crop((0, 0, 16, 16)).getextrema()[3], (0, 0))
         holed = Image.open(BytesIO(sheet())).convert("RGBA")
         holed.paste((0, 0, 0, 0), (4, 4, 12, 12))
-        for bad, kind in ((encode(holed), "topdown"), (encode(Image.new("RGBA", (250, 256))), "topdown"),
+        faded = Image.open(BytesIO(sheet())).convert("RGBA")
+        faded.paste((60, 140, 60, 200), (0, 0, 64, 64))
+        for bad, kind in ((encode(holed), "topdown"), (encode(faded), "topdown"), (encode(Image.new("RGBA", (250, 256))), "topdown"),
                           (encode(Image.new("RGBA", (256, 128), "red")), "topdown"),
                           (encode(Image.new("RGBA", (256, 256))), "platformer")):
             with self.assertRaises(ValueError):

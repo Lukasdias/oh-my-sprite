@@ -105,7 +105,7 @@ def slice_sheet(data, kind, size):
         cell = sheet.crop((x, y, x + w, y + h)).resize((size, size), Image.Resampling.NEAREST)
         pixels = list(cell.get_flattened_data())
         if kind == "topdown":
-            if any(p[3] < 128 for p in pixels):
+            if any(p[3] != 255 for p in pixels):
                 raise ValueError("Top-down tiles must be fully opaque")
             pixels = [(*p[:3], 255) for p in pixels]
         else:

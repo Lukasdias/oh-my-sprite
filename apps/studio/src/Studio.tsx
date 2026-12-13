@@ -174,6 +174,9 @@ export default function Studio() {
 function Editor({ tab, visible, add, browse, report }: EditorProps) {
   const [animating, animate] = useState(false);
   const [tiling, tile] = useState(false);
+  // Once opened, Tiles stays mounted so unsaved maps survive a switch back to sprites.
+  const tilesOpened = useRef(false);
+  if (tiling) tilesOpened.current = true;
   // Pixel editing and AI candidates replace the stage until saved or dismissed.
   const [tool, setTool] = useState<"" | "pixels">("");
   const [proposal, setProposal] = useState<{
@@ -511,7 +514,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     }
   }, [versions.data]);
   useEffect(() => {
-    if (animating || !visible || !active || busy || modal || editing) return;
+    if (animating || tiling || !visible || !active || busy || modal || editing) return;
     const key = (e: KeyboardEvent) => {
       if ((e.target as Element).closest("input,textarea,button")) return;
       if (e.key === "ArrowRight") select(index + 1);
@@ -523,9 +526,9 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [index, active, busy, modal, visible, animating, editing]);
+  }, [index, active, busy, modal, visible, animating, tiling, editing]);
   // Keep unsaved pixel edits mounted while another tab is shown.
-  if (!visible && !animating && !tool && !tiling) return null;
+  if (!visible && !animating && !tool && !tilesOpened.current) return null;
   const error =
     notice ||
     [loadError, options.error, versions.error, frames.error, img.error].find(
@@ -600,20 +603,24 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     </>
   );
 
-  if (tiling)
-    return (
-      <div className="studio" style={{ display: visible ? undefined : "none" }}>
-        <Tiles
-          concept={source}
-          configured={configured}
-          tabId={tab.id}
-          visible={visible}
-          close={() => tile(false)}
-        />
-      </div>
-    );
+  // Tiles is always the first child so React keeps it mounted across views.
+  const tiles = tilesOpened.current ? (
+    <div className="studio" style={{ display: visible && tiling ? undefined : "none" }}>
+      <Tiles
+        concept={source}
+        configured={configured}
+        tabId={tab.id}
+        visible={visible && tiling}
+        close={() => tile(false)}
+      />
+    </div>
+  ) : null;
+  if (tiling) return <>{tiles}</>;
+  if (!visible && !animating && !tool) return <>{tiles}</>;
   if (animating && version)
     return (
+      <>
+      {tiles}
       <div className="studio" style={{ display: visible ? undefined : "none" }}>
         <Animation
           source={version.id}
@@ -626,8 +633,11 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
           close={() => animate(false)}
         />
       </div>
+      </>
     );
   return (
+    <>
+    {tiles}
     <div
       className="studio"
       style={{ display: visible ? undefined : "none" }}
@@ -1418,5 +1428,6 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
         )}
       </AnimatePresence>
     </div>
+    </>
   );
 }
