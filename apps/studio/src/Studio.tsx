@@ -3,6 +3,7 @@ import i18n, { tr } from "./i18n";
 import { BrandedStudio, Logo } from "./Splash";
 import { Workspace, useJobs, Progress, type EditorProps } from "./Workspace";
 import { Animation } from "./Animation";
+import { Tiles } from "./Tiles";
 import { Process } from "./Process";
 import {
   PixelEditor,
@@ -51,6 +52,7 @@ import {
   ImagePlus,
   RefreshCw,
   Brush,
+  LayoutGrid,
 } from "lucide-react";
 import {
   angles,
@@ -117,7 +119,11 @@ function Dialog({
   return (
     <dialog
       ref={ref}
-      onCancel={close}
+      onCancel={(event) => {
+        // Let AnimatePresence unmount the dialog before the browser closes it.
+        event.preventDefault();
+        close();
+      }}
       aria-label={title}
       onClick={(e) => {
         if (e.target === ref.current) close();
@@ -171,6 +177,12 @@ export default function Studio() {
 }
 function Editor({ tab, visible, add, browse, report }: EditorProps) {
   const [animating, animate] = useState(false);
+  const [tiling, tile] = useState(tab.destination === "tilemap");
+  const [incoming, setIncoming] = useState<File>();
+  const incomingUrl = useUrl(incoming);
+  // Once opened, Tiles stays mounted so unsaved maps survive a switch back to sprites.
+  const tilesOpened = useRef(false);
+  if (tiling) tilesOpened.current = true;
   // Pixel editing and AI candidates replace the stage until saved or dismissed.
   const [tool, setTool] = useState<"" | "pixels">("");
   const [proposal, setProposal] = useState<{
@@ -326,8 +338,8 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
   function concept(b: File) {
     try {
       receive(b);
-      M("");
-      add(b);
+      setIncoming(b);
+      M("destination");
     } catch (e) {
       N((e as Error).message);
     }
@@ -508,7 +520,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     }
   }, [versions.data]);
   useEffect(() => {
-    if (animating || !visible || !active || busy || modal || editing) return;
+    if (animating || tiling || !visible || !active || busy || modal || editing) return;
     const key = (e: KeyboardEvent) => {
       if ((e.target as Element).closest("input,textarea,button")) return;
       if (e.key === "ArrowRight") select(index + 1);
@@ -520,9 +532,9 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [index, active, busy, modal, visible, animating, editing]);
+  }, [index, active, busy, modal, visible, animating, tiling, editing]);
   // Keep unsaved pixel edits mounted while another tab is shown.
-  if (!visible && !animating && !tool) return null;
+  if (!visible && !animating && !tool && !tilesOpened.current) return null;
   const error =
     notice ||
     [loadError, options.error, versions.error, frames.error, img.error].find(
@@ -597,8 +609,24 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     </>
   );
 
+  // Tiles is always the first child so React keeps it mounted across views.
+  const tiles = tilesOpened.current ? (
+    <div className="studio" style={{ display: visible && tiling ? undefined : "none" }}>
+      <Tiles
+        concept={source}
+        configured={configured}
+        tabId={tab.id}
+        visible={visible && tiling}
+        close={() => tile(false)}
+      />
+    </div>
+  ) : null;
+  if (tiling) return <>{tiles}</>;
+  if (!visible && !animating && !tool) return <>{tiles}</>;
   if (animating && version)
     return (
+      <>
+      {tiles}
       <div className="studio" style={{ display: visible ? undefined : "none" }}>
         <Animation
           source={version.id}
@@ -611,8 +639,11 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
           close={() => animate(false)}
         />
       </div>
+      </>
     );
   return (
+    <>
+    {tiles}
     <div
       className="studio"
       style={{ display: visible ? undefined : "none" }}
@@ -657,11 +688,11 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
           </Btn>
           <Btn
             className="soft"
-            aria-label={tr("New sprite")}
+            aria-label={tr("New concept")}
             onClick={() => pick("concept")}
           >
             <Plus />
-            <span className="hidden sm:inline">{tr("New sprite")}</span>
+            <span className="hidden sm:inline">{tr("New concept")}</span>
           </Btn>
         </div>
         <div className="flex gap-2 items-center">
@@ -682,6 +713,18 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
             }}
           >
             <PanelRight />
+          </Btn>
+          <Btn
+            className="soft"
+            aria-label={tr("Tiles")}
+            data-tip={tr("Generate tilesets and paint tilemaps from a concept")}
+            disabled={busy || editing}
+            onClick={() => {
+              go(false);
+              tile(true);
+            }}
+          >
+            <LayoutGrid /> <span className="hidden sm:inline">{tr("Tiles")}</span>
           </Btn>
           {version && animatable(version) && (
               <Btn
@@ -910,7 +953,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
                     <div className="empty">
                       <ImagePlus size={32} />
                       <h2>{tr("Start with an image")}</h2>
-                      <p>{tr("Drop your character here")}</p>
+                      <p>{tr("Drop an image here to create a sprite or tilemap.")}</p>
                       <Btn className="blue" onClick={() => pick("concept")}>
                         {tr("Choose image")}{" "}
                       </Btn>
@@ -1242,10 +1285,14 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
         {modal && (
           <Dialog
             key={modal}
-            close={() => M("")}
+            close={() => {
+              setIncoming(undefined);
+              M("");
+            }}
             title={
               (
                 {
+                  destination: tr("What do you want to create?"),
                   spin: tr("Create 360° turn"),
                   prefs: tr("Settings"),
                   pay: tr("Confirm generation"),
@@ -1256,6 +1303,38 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
               )[modal]
             }
           >
+            {modal === "destination" && incoming && (
+              <div className="concept-choice">
+                <div className="concept-file">
+                  {incomingUrl && <img className="checks" src={incomingUrl} alt="" />}
+                  <span className="truncate">{incoming.name}</span>
+                </div>
+                {(["sprite", "tilemap"] as const).map((destination) => {
+                  const sprite = destination === "sprite";
+                  const label = sprite ? tr("Sprite") : tr("Tilemap");
+                  return (
+                    <Btn
+                      key={destination}
+                      aria-label={label}
+                      onClick={() => {
+                        M("");
+                        setIncoming(undefined);
+                        add(incoming, destination);
+                      }}
+                    >
+                      {sprite ? <Brush /> : <LayoutGrid />}
+                      <span>
+                        <b>{label}</b>
+                        <small>{sprite
+                          ? tr("Draw a character and animate it.")
+                          : tr("Use the image as a reference for terrain tiles and paint a map.")}</small>
+                      </span>
+                      <ChevronRight />
+                    </Btn>
+                  );
+                })}
+              </div>
+            )}
             {modal === "spin" && (
               <>
                 <p>
@@ -1391,5 +1470,6 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
         )}
       </AnimatePresence>
     </div>
+    </>
   );
 }

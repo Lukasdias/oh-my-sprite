@@ -39,6 +39,15 @@ Create one front-facing master by default. Require approval before optional eigh
 | ANIM-05 | Jump, attack and hurt join idle, walk and run. Style, intensity and notes add instructions without changing the per-cell facing rows. Unknown styles, unknown intensities and oversized notes are rejected. |
 | ANIM-06 | Playback mode and per-frame holds persist on imports and revisions. Invalid modes or holds create no clip. |
 | ANIM-07 | A workspace created before playback settings opens with its clips as loops. |
+| TILE-01 | Corner autotiling maps each cell to the tile whose four corners match, and platformer air exports as an empty cell. |
+| TILE-02 | A 4×4 sheet is cut into square tiles at 16 or 32 px. Partial alpha in a top-down sheet, an uneven grid and an empty platformer tile are rejected. Platformer tile 0 is always transparent. |
+| TILE-03 | Tiles share one palette of at most 32 colors with hard alpha. |
+| TILE-04 | The seam check flags a broken edge between tiles whose corners match and passes a continuous sheet. |
+| TILE-05 | Tilesets and maps save as new linked records. Out-of-range corners, oversized maps and unknown tilesets create none. |
+| TILE-06 | Export produces a Tiled TMJ, TMX and TSX with a corner Wang set, plus the tileset PNG, in one zip. |
+| TILE-07 | Tileset generation requires confirmation and sends the concept image with corner-by-corner instructions as a square request, opaque for top-down and transparent for platformer. It returns an unsaved candidate. |
+| TILE-08 | With no provider key, tileset generation makes no request. Gemini requests use a 1:1 aspect. |
+| TILE-09 | A map exported as zip opens in Tiled 1.11 with the tileset, terrain set and painted layout intact. |
 | REV-01 | Approved redraws reference the original, which remains readable beyond the default history limit. |
 | LOCAL-01 | Block outbound networking and complete import through PNG export. A corrupt image, blank sprite and out-of-project path each fail without creating a version. |
 

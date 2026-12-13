@@ -32,6 +32,17 @@ def db():
             png BLOB NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP
         );
         CREATE INDEX IF NOT EXISTS clip_source ON clips(source);
+        CREATE TABLE IF NOT EXISTS tilesets (
+            id TEXT PRIMARY KEY, parent TEXT, kind TEXT NOT NULL, size INTEGER NOT NULL,
+            terrains TEXT NOT NULL, png BLOB NOT NULL, seams TEXT NOT NULL,
+            colors INTEGER NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS tilemaps (
+            id TEXT PRIMARY KEY, tileset TEXT NOT NULL, parent TEXT,
+            width INTEGER NOT NULL, height INTEGER NOT NULL, terrain TEXT NOT NULL,
+            created TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS tilemap_set ON tilemaps(tileset);
     """)
     # Workspaces created before playback settings keep their clips as loops.
     columns = {row[1] for row in connection.execute("PRAGMA table_info(clips)")}

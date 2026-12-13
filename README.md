@@ -14,7 +14,7 @@ Open [Studio](http://127.0.0.1:8765/). Switch between English and Brazilian Port
 
 ## Create a sprite
 
-Choose **New sprite** and open a PNG or JPEG. Import a transparent drawing or generate one, then approve the front view. For a full turn, import or generate a 4 × 2 sheet. Export one frame or the 512 × 96 strip.
+Choose **New concept** or drop a PNG or JPEG into Studio. Select **Sprite**. Import a transparent drawing or generate one, then approve the front view. For a full turn, import or generate a 4 × 2 sheet. Export one frame or the 512 × 96 strip.
 
 ![Sprite editor showing a robot, its palette, and eight directions](docs/studio.png)
 
@@ -44,6 +44,17 @@ Before generating, choose a motion style, an intensity and optional notes. **Ins
 Check that the character faces the same way in every frame. Set the speed, frame order, loop, ping-pong or once, and how long each frame holds. Use onion skin to compare frames, then **Save version**. The JSON export includes per-frame durations and the playback mode.
 
 ![Animation editor showing a right-facing run at 12 fps](docs/animation.png)
+
+## Tiles
+
+Choose **New concept**, open an image, and select **Tilemap**. To reuse the current concept, click **Tiles** in the header. The concept sets the style and palette only.
+
+1. Pick **Top-down** (two blended terrains such as grass and a dirt path) or **Platformer** (solid ground against transparent air), a tile size of 16 or 32 px and the terrain names.
+2. **Generate tileset** makes one paid request for a 4 × 4 corner tileset, or **Import sheet** uses your own. Highlighted tiles have edges that may not connect. Accept or reject.
+3. Paint the map by corner with terrain A or B, resize it or roll a random layout, then **Save map**.
+4. **Export for Tiled** downloads a zip with `.tmj`, `.tmx`, `.tsx` and the tileset PNG. The `.tsx` includes a terrain set, so Tiled's terrain brush works on the same tiles.
+
+Isometric tiles are not supported yet.
 
 ## Optional image generation
 

@@ -64,6 +64,18 @@ export async function request<T>(
       throw Error(tr("Reduce to {{limit}} colors to save.", { limit: colors[1] }));
     if (detail.includes("No visible pixels"))
       throw Error(tr("The sprite needs at least one visible pixel."));
+    if (detail.includes("Top-down tiles"))
+      throw Error(tr("Top-down tiles must be fully opaque. Remove transparent pixels."));
+    if (detail.includes("4 equal columns and 4 equal rows") || detail.includes("Tiles must be square"))
+      throw Error(tr("Use a sheet of 16 square tiles in 4 columns and 4 rows."));
+    const tile = detail.match(/^Tile (\d+) is empty/);
+    if (tile) throw Error(tr("Tile {{n}} is empty. Every tile except the first needs ground.", { n: tile[1] }));
+    if (detail.includes("Incompatible tilemap") || detail.includes("Incompatible tileset"))
+      throw Error(tr("This map belongs to another tileset. Reload and try again."));
+    if (detail.includes("tiles per side") || detail.includes("Terrain needs"))
+      throw Error(tr("Could not save the map. Check its size and try again."));
+    if (detail.includes("did not return a valid PNG"))
+      throw Error(tr("The image service returned an unusable image. Check usage before trying again."));
     if (detail.includes("fully opaque"))
       throw Error(tr("Use fully opaque or fully transparent pixels."));
     if (detail.includes("density can only increase"))
