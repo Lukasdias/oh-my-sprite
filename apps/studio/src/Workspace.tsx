@@ -12,11 +12,12 @@ import { X } from "lucide-react";
 import { title, type Version } from "./api";
 import { historyQuery } from "./queries";
 
-type Tab = { id: number; file?: File; version?: Version; status?: string };
+type Destination = "sprite" | "tilemap";
+type Tab = { id: number; file?: File; destination?: Destination; version?: Version; status?: string };
 export type EditorProps = {
   tab: Tab;
   visible: boolean;
-  add: (file: File) => void;
+  add: (file: File, destination: Destination) => void;
   browse: (v: Version) => void;
   report: (s: string) => void;
 };
@@ -94,15 +95,15 @@ export function Workspace({ Editor }: { Editor: ComponentType<EditorProps> }) {
     set((old) => [...old, { id, version }]);
     select(id);
   }
-  function add(file: File) {
+  function add(file: File, destination: Destination) {
     const id = ++counter.current;
-    set((old) => [...old, { id, file }]);
+    set((old) => [...old, { id, file, destination }]);
     select(id);
   }
   return (
     <div className="workspace">
       {tabs.length > 1 && (
-        <nav className="projects" aria-label={tr("Open sprites")} ref={bar}>
+        <nav className="projects" aria-label={tr("Open tabs")} ref={bar}>
           {tabs.map((t) => {
             const task = pending.find((p) => p.id === t.id);
             const name = t.version

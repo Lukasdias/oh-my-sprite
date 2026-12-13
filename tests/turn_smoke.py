@@ -88,8 +88,9 @@ def main():
             click("Conceito")
             expect(page.locator(".preview")).to_be_visible()
             with page.expect_file_chooser() as picker:
-                click("Novo sprite")
+                click("Novo conceito")
             picker.value.set_files(demo/"concept.png")
+            page.get_by_role("dialog").get_by_role("button", name="Sprite", exact=True).click()
             page.wait_for_timeout(500)
             page.screenshot(path=output/"concept-stage.png")
             click("Gerar desenho")
@@ -126,8 +127,9 @@ def main():
             page.set_viewport_size({"width":1440,"height":930})
             def launch(file):
                 with page.expect_file_chooser() as picker:
-                    click("Novo sprite")
+                    click("Novo conceito")
                 picker.value.set_files(demo/file)
+                page.get_by_role("dialog").get_by_role("button", name="Sprite", exact=True).click()
                 click("8 direções")
                 click("Gerar desenho")
                 click("Confirmar e gerar")

@@ -173,7 +173,9 @@ export default function Studio() {
 }
 function Editor({ tab, visible, add, browse, report }: EditorProps) {
   const [animating, animate] = useState(false);
-  const [tiling, tile] = useState(false);
+  const [tiling, tile] = useState(tab.destination === "tilemap");
+  const [incoming, setIncoming] = useState<File>();
+  const incomingUrl = useUrl(incoming);
   // Once opened, Tiles stays mounted so unsaved maps survive a switch back to sprites.
   const tilesOpened = useRef(false);
   if (tiling) tilesOpened.current = true;
@@ -332,8 +334,8 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
   function concept(b: File) {
     try {
       receive(b);
-      M("");
-      add(b);
+      setIncoming(b);
+      M("destination");
     } catch (e) {
       N((e as Error).message);
     }
@@ -682,11 +684,11 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
           </Btn>
           <Btn
             className="soft"
-            aria-label={tr("New sprite")}
+            aria-label={tr("New concept")}
             onClick={() => pick("concept")}
           >
             <Plus />
-            <span className="hidden sm:inline">{tr("New sprite")}</span>
+            <span className="hidden sm:inline">{tr("New concept")}</span>
           </Btn>
         </div>
         <div className="flex gap-2 items-center">
@@ -947,7 +949,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
                     <div className="empty">
                       <ImagePlus size={32} />
                       <h2>{tr("Start with an image")}</h2>
-                      <p>{tr("Drop your character here")}</p>
+                      <p>{tr("Drop an image here to create a sprite or tilemap.")}</p>
                       <Btn className="blue" onClick={() => pick("concept")}>
                         {tr("Choose image")}{" "}
                       </Btn>
@@ -1279,10 +1281,14 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
         {modal && (
           <Dialog
             key={modal}
-            close={() => M("")}
+            close={() => {
+              setIncoming(undefined);
+              M("");
+            }}
             title={
               (
                 {
+                  destination: tr("What do you want to create?"),
                   spin: tr("Create 360° turn"),
                   prefs: tr("Settings"),
                   pay: tr("Confirm generation"),
@@ -1293,6 +1299,38 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
               )[modal]
             }
           >
+            {modal === "destination" && incoming && (
+              <div className="concept-choice">
+                <div className="concept-file">
+                  {incomingUrl && <img className="checks" src={incomingUrl} alt="" />}
+                  <span className="truncate">{incoming.name}</span>
+                </div>
+                {(["sprite", "tilemap"] as const).map((destination) => {
+                  const sprite = destination === "sprite";
+                  const label = sprite ? tr("Sprite") : tr("Tilemap");
+                  return (
+                    <Btn
+                      key={destination}
+                      aria-label={label}
+                      onClick={() => {
+                        M("");
+                        setIncoming(undefined);
+                        add(incoming, destination);
+                      }}
+                    >
+                      {sprite ? <Brush /> : <LayoutGrid />}
+                      <span>
+                        <b>{label}</b>
+                        <small>{sprite
+                          ? tr("Draw a character and animate it.")
+                          : tr("Use the image as a reference for terrain tiles and paint a map.")}</small>
+                      </span>
+                      <ChevronRight />
+                    </Btn>
+                  );
+                })}
+              </div>
+            )}
             {modal === "spin" && (
               <>
                 <p>

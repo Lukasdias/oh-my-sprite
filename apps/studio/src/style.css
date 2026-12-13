@@ -431,6 +431,58 @@ dialog::backdrop {
 .empty h2 {
   font-size: 16px;
 }
+.concept-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.concept-file, .concept-choice button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.concept-file {
+  color: #b9becc;
+  margin-bottom: 6px;
+}
+.concept-file img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 6px;
+  flex: none;
+}
+.concept-choice button {
+  padding: 16px 14px;
+  text-align: left;
+  background: #30343e;
+  border: 1px solid #434957;
+}
+.concept-choice button:is(:hover, :focus-visible) {
+  border-color: #72afff;
+  background: #2a3b54;
+}
+.concept-choice button svg:first-child {
+  width: 24px;
+  height: 24px;
+  color: #ffab7e;
+}
+.concept-choice button:last-child svg:first-child {
+  color: #83f5d0;
+}
+.concept-choice button span {
+  flex: 1;
+  font-size: 15px;
+  color: white;
+}
+.concept-choice small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #c1c5cf;
+}
 .popup p {
   margin: 15px 0;
   font-size: 14px;
