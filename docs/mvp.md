@@ -109,3 +109,29 @@ front's size, and clips use the cell of their source.
 POST /v1/turn/generate sends an edited front's pixels instead of the earlier drawing. A redraw
 saved with a parent keeps the parent's density. Older workspaces gain the playback columns
 when opened. Existing clips become loops.
+
+## Tileset and tilemap API
+
+A tileset holds 16 square tiles in a 4 × 4 grid at 16 or 32 px. Tile index
+nw·8 + ne·4 + sw·2 + se encodes which corners show terrain B. Top-down sets blend two
+opaque terrains. Platformer sets use transparent air as terrain A and always clear tile 0.
+Isometric sets are not supported yet.
+
+- GET /v1/tiles/options lists kinds, sizes and default terrains.
+- GET /v1/tiles/prompt takes kind, size, a, b (each up to 40 characters) and notes (up to
+  300). It returns the exact instructions, with one corner line per tile.
+- POST /v1/tiles/generate takes the concept PNG as the body plus the same parameters and
+  requires X-OMS-Paid set to confirmed. It sends one 1024×1024 request (opaque background for
+  top-down, transparent for platformer) and returns an unsaved candidate: the cleaned atlas,
+  the color count and a seam report. The concept is used for style only.
+- POST /v1/tiles/check processes an imported 4 × 4 sheet the same way without a request.
+- POST /v1/tilesets saves an accepted sheet as a new record. Tiles share one palette of at most
+  32 colors with hard alpha. GET /v1/tilesets lists them. /png and /tsx return the atlas and a
+  Tiled tileset with a corner Wang set.
+- Seams are scored on every edge that autotiling can place side by side. The score is a
+  heuristic for review. It never edits the tiles.
+- GET /v1/tilemaps/sample returns a seeded terrain grid. POST /v1/tilemaps saves a map of up
+  to 128 × 128 tiles as corner terrain, (width + 1) × (height + 1) strings of 0 and 1, linked
+  to its parent map. GET /v1/tilemaps?tileset= lists maps.
+- GET /v1/tilemaps/{id}/export?format=tmj|tmx|zip returns Tiled 1.10 JSON, TMX with CSV data,
+  or a zip of both with the TSX and PNG. Platformer air exports as an empty cell (gid 0).

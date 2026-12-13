@@ -102,5 +102,40 @@
   "ANIM-07": {
     "status": "verified",
     "test": "tests.test_animation.Animation.test_migration"
+  },
+  "TILE-01": {
+    "status": "verified",
+    "test": "tests.test_tiles.Tiles.test_autotile"
+  },
+  "TILE-02": {
+    "status": "verified",
+    "test": "tests.test_tiles.Tiles.test_slice"
+  },
+  "TILE-03": {
+    "status": "verified",
+    "test": "tests.test_tiles.Tiles.test_palette"
+  },
+  "TILE-04": {
+    "status": "verified",
+    "test": "tests.test_tiles.Tiles.test_seams"
+  },
+  "TILE-05": {
+    "status": "verified",
+    "test": "tests.test_tiles.Tiles.test_storage"
+  },
+  "TILE-06": {
+    "status": "verified",
+    "test": "tests.test_tiles.Tiles.test_export"
+  },
+  "TILE-07": {
+    "status": "verified",
+    "test": "tests.test_tiles.Tiles.test_generate"
+  },
+  "TILE-08": {
+    "status": "verified",
+    "test": "tests.test_tiles.Tiles.test_providers"
+  },
+  "TILE-09": {
+    "status": "planned"
   }
 }

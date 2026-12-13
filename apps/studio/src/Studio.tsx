@@ -3,6 +3,7 @@ import i18n, { tr } from "./i18n";
 import { BrandedStudio, Logo } from "./Splash";
 import { Workspace, useJobs, Progress, type EditorProps } from "./Workspace";
 import { Animation } from "./Animation";
+import { Tiles } from "./Tiles";
 import { Process } from "./Process";
 import {
   PixelEditor,
@@ -51,6 +52,7 @@ import {
   ImagePlus,
   RefreshCw,
   Brush,
+  LayoutGrid,
 } from "lucide-react";
 import {
   angles,
@@ -171,6 +173,7 @@ export default function Studio() {
 }
 function Editor({ tab, visible, add, browse, report }: EditorProps) {
   const [animating, animate] = useState(false);
+  const [tiling, tile] = useState(false);
   // Pixel editing and AI candidates replace the stage until saved or dismissed.
   const [tool, setTool] = useState<"" | "pixels">("");
   const [proposal, setProposal] = useState<{
@@ -522,7 +525,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     return () => window.removeEventListener("keydown", key);
   }, [index, active, busy, modal, visible, animating, editing]);
   // Keep unsaved pixel edits mounted while another tab is shown.
-  if (!visible && !animating && !tool) return null;
+  if (!visible && !animating && !tool && !tiling) return null;
   const error =
     notice ||
     [loadError, options.error, versions.error, frames.error, img.error].find(
@@ -597,6 +600,18 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     </>
   );
 
+  if (tiling)
+    return (
+      <div className="studio" style={{ display: visible ? undefined : "none" }}>
+        <Tiles
+          concept={source}
+          configured={configured}
+          tabId={tab.id}
+          visible={visible}
+          close={() => tile(false)}
+        />
+      </div>
+    );
   if (animating && version)
     return (
       <div className="studio" style={{ display: visible ? undefined : "none" }}>
@@ -682,6 +697,18 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
             }}
           >
             <PanelRight />
+          </Btn>
+          <Btn
+            className="soft"
+            aria-label={tr("Tiles")}
+            data-tip={tr("Generate tilesets and paint tilemaps from a concept")}
+            disabled={busy || editing}
+            onClick={() => {
+              go(false);
+              tile(true);
+            }}
+          >
+            <LayoutGrid /> <span className="hidden sm:inline">{tr("Tiles")}</span>
           </Btn>
           {version && animatable(version) && (
               <Btn

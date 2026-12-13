@@ -45,6 +45,17 @@ Check that the character faces the same way in every frame. Set the speed, frame
 
 ![Animation editor showing a right-facing run at 12 fps](docs/animation.png)
 
+## Tiles
+
+Choose **Tiles** in the header. The open sprite starts as the concept image. Click it to choose another. The concept sets the style and palette only.
+
+1. Pick **Top-down** (two blended terrains such as grass and a dirt path) or **Platformer** (solid ground against transparent air), a tile size of 16 or 32 px and the terrain names.
+2. **Generate tileset** makes one paid request for a 4 × 4 corner tileset, or **Import sheet** uses your own. Highlighted tiles have edges that may not connect. Accept or reject.
+3. Paint the map by corner with terrain A or B, resize it or roll a random layout, then **Save map**.
+4. **Export for Tiled** downloads a zip with `.tmj`, `.tmx`, `.tsx` and the tileset PNG. The `.tsx` includes a terrain set, so Tiled's terrain brush works on the same tiles.
+
+Isometric tiles are not supported yet.
+
 ## Optional image generation
 
 Imports, editing, and exports work without a key. For generation, set one provider and its key in `.env` at the repository root.

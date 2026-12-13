@@ -49,7 +49,10 @@ def image_provider():
     return name, os.getenv(variable, "").strip() if variable else ""
 
 
-def gemini_edit(key, reference, mime, instructions, size):
+ASPECTS = {"1536x1024": "3:2", "1024x1536": "2:3", "1024x1024": "1:1"}
+
+
+def gemini_edit(key, reference, mime, instructions, size, background="transparent"):
     payload = {
         "model": "gemini-nano-banana-3",
         "input": [
@@ -57,8 +60,8 @@ def gemini_edit(key, reference, mime, instructions, size):
             {"type": "text", "text": instructions},
         ],
         "response_format": {
-            "type": "image", "background": "transparent", "mime_type": "image/png",
-            "aspect_ratio": "3:2" if size == "1536x1024" else "2:3",
+            "type": "image", "background": background, "mime_type": "image/png",
+            "aspect_ratio": ASPECTS[size],
         },
     }
     try:
@@ -72,7 +75,9 @@ def gemini_edit(key, reference, mime, instructions, size):
                     if step["type"] == "model_output" for part in step["content"]
                     if part["type"] == "image")
         png = base64.b64decode(data, validate=True)
-        bounds(decode(png))
+        image = decode(png)
+        if background == "transparent":
+            bounds(image)
         return png
     except httpx.HTTPStatusError as exc:
         raise ValueError(f"Gemini HTTP {exc.response.status_code}: Image request rejected.") from None
@@ -84,7 +89,10 @@ def gemini_edit(key, reference, mime, instructions, size):
         raise ValueError("Gemini did not return a valid transparent PNG.") from None
 
 
-def edit(reference, instructions, size):
+def edit(reference, instructions, size, background="transparent"):
+    """One confirmed image request. Square sheets serve tilesets; opaque suits top-down tiles."""
+    if size not in ASPECTS or background not in ("transparent", "opaque"):
+        raise ValueError("Unsupported image layout")
     name, key = image_provider()
     if not key:
         raise ValueError("Check OMS_IMAGE_PROVIDER and the selected API key in .env, then restart.")
@@ -92,13 +100,13 @@ def edit(reference, instructions, size):
     if mime == "image/jpeg" and not reference.startswith(b"\xff\xd8"):
         raise ValueError("Expected a PNG or JPEG reference")
     if name == "gemini":
-        return gemini_edit(key, reference, mime, instructions, size)
+        return gemini_edit(key, reference, mime, instructions, size, background)
     try:
         with openai.OpenAI(api_key=key, base_url="https://api.openai.com/v1",
                            max_retries=0, timeout=300) as client:
             response = client.images.edit(
                 image=("reference.png" if mime == "image/png" else "reference.jpg", reference, mime),
-                model="gpt-image-2.5-flare", prompt=instructions, background="transparent",
+                model="gpt-image-2.5-flare", prompt=instructions, background=background,
                 quality="low", output_format="png", size=size)
         return base64.b64decode(response.data[0].b64_json, validate=True)
     except openai.APIStatusError as exc:

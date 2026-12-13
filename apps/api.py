@@ -16,6 +16,7 @@ from packages import studio
 from apps.turn_api import router
 from apps.animation_api import animations
 from apps.sprite_api import sprites
+from apps.tiles_api import router as tiles
 
 load_dotenv(studio.ROOT / ".env", override=False)
 
@@ -24,6 +25,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserve
 app.include_router(router)
 app.include_router(animations)
 app.include_router(sprites)
+app.include_router(tiles)
 
 CLIENT = Path(__file__).parent / "studio" / "dist" / "client"
 app.frontend("/assets", directory=CLIENT / "assets", fallback=None, check_dir=False)
