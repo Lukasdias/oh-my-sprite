@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, UploadFile, Resp
 from fastapi.responses import FileResponse
 from PIL import Image
 
+from apps.reliability import submit
 from packages import edit, studio, turn
 
 router = APIRouter(prefix="/v1/turn", tags=["sprites"], max_body_size=studio.LIMIT)
@@ -53,8 +54,7 @@ def image_errors():
 
 
 @router.post("/generate")
-def generate(
-    body: Upload,
+def generate(request: Request, body: Upload,
     paid: Annotated[str | None, Header(alias="X-OMS-Paid")] = None,
     view: str = "master",
     master: str = "",
@@ -62,12 +62,18 @@ def generate(
 ) -> Response:
     if paid != "confirmed":
         raise HTTPException(403, "Confirm the provider request first")
-    with image_errors():
-        if view != "master":
-            if not master:
-                raise ValueError("Approve a master first")
-            body = edit.reference(master)
-        return Response(turn.generate(body, view, notes), media_type="image/png")
+
+    def work():
+        with image_errors():
+            if view != "master":
+                if not master:
+                    raise ValueError("Approve a master first")
+                reference = edit.reference(master)
+            else:
+                reference = body
+            return Response(turn.generate(reference, view, notes), media_type="image/png")
+
+    return submit(request, body, work)
 
 
 @router.post("/approve")

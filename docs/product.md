@@ -2,6 +2,16 @@
 
 Choose **New concept** or drop a PNG or JPEG onto the editor. Choose **Sprite** for a character or **Tilemap** for terrain. Choosing a destination alone makes no paid request. Use **Tiles** to reuse a concept already open in the sprite editor.
 
+## Projects and recovery
+
+Open **Settings → Manage projects** to create, rename or duplicate a project. Switch with the Project selector. To archive a project, switch away from it first. The default Studio stays available and holds existing artwork.
+
+**Settings → Backups** takes a snapshot of the current project. **Restore copy** opens a new project and leaves the source alone. Keep an external copy of the data directory as well. Local snapshots cannot protect against losing the drive.
+
+**Settings → Generation history** lists recent requests for the current project. Download a completed PNG after closing the original tab. Import it into the appropriate editor for review. Only jobs still waiting on the server can be cancelled. Check usage before retrying interrupted work.
+
+Reopen the same sprite version and direction, clip or tileset in the same browser profile and origin to recover pixel, playback or map drafts. Save important work before clearing site data, changing ports or switching devices. Drafts, unsaved concepts and review screens are outside project snapshots.
+
 ## Sprite and animation
 
 1. Import a transparent front drawing or generate one from the concept. Compare it with the concept and approve it to save the first 64 × 96 front.
@@ -24,6 +34,10 @@ Import a 4 × 4 sheet or generate one. Inspect the seam warnings before acceptin
 
 | ID | Observable result |
 |---|---|
+| DB-01 | A newer database schema blocks writes without changing the version or inserting artwork. Invalid parameters return field locations. |
+| PROJ-01 | Projects isolate image IDs and histories. Archiving blocks access until restored. |
+| BACKUP-01 | Restoring a snapshot creates a separate historical copy. Daily startup backups run once per day. |
+| QUEUE-01 | Duplicate submissions share one provider call. Queued work can be cancelled. A running request cannot be cancelled and completed results survive recovery. |
 | GEN-01 | Generation uses only the configured service and key. A missing key or unknown provider disables generation. Mocked Gemini requests cover both image layouts and redacted failure without fallback. |
 | ACCESS-01 | Local Studio accepts requests without credentials and rejects foreign hosts, cross-origin browser requests and unconfirmed generation. |
 | BRAND-01 | Studio permits local WebAssembly without general script evaluation. Startup options return demo and provider flags without a login. |
@@ -64,7 +78,7 @@ Import a 4 × 4 sheet or generate one. Inspect the seam warnings before acceptin
 
 ### Planned checks and features
 
-Studio currently has no native Aseprite exporter or durable jobs. The full offline workflow and reopening an export in Tiled remain unverified.
+Native Aseprite export and cancellation of already running requests remain outside this release. The full offline workflow and reopening an export in Tiled remain unverified.
 
 | ID | Observable result |
 |---|---|

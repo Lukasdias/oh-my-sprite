@@ -1,6 +1,6 @@
 # How Studio runs
 
-Studio is a React application served by FastAPI. A separate Python process exposes seven sprite tools over MCP. Both processes open the same local SQLite file when configured with the same data directory. Either can run alone.
+Studio is a React application served by FastAPI. A separate Python process exposes seven sprite tools over MCP. MCP opens the default project when configured with the same data directory as the browser server. Either can run alone.
 
 ## Start the browser editor
 
@@ -21,8 +21,8 @@ python -m apps.api
 
 ## From a tab to disk
 
-1. [Studio.tsx](../apps/studio/src/Studio.tsx) holds a newly selected file until the artist chooses Sprite or Tilemap. [Workspace.tsx](../apps/studio/src/Workspace.tsx) manages tabs. Switching views can preserve drafts in memory. Reloading loses unsaved work.
-2. The client sends HTTP requests to the same origin. TanStack Query serializes mutations that share the `paid-images` scope within the page. The server handles work during the request. There is no persistent job queue, cancellation endpoint or restart recovery.
+1. [Studio.tsx](../apps/studio/src/Studio.tsx) holds a newly selected file until the artist chooses Sprite or Tilemap. [Workspace.tsx](../apps/studio/src/Workspace.tsx) manages tabs. Switching views can preserve drafts in memory. The browser stores pixel, clip timing and map drafts in local storage keyed by project and asset. Pending review screens and unsaved concepts remain in memory.
+2. The client sends HTTP requests to the same origin. TanStack Query serializes mutations that share the `paid-images` scope within the page. The client also sends an idempotency key. [The server](../apps/reliability.py) records accepted jobs in SQLite and dispatches them to a single worker thread. The browser polls for completion. Job inputs stay in process memory. A restart marks unfinished jobs interrupted and never automatically repeats a paid request. Run one server process per data directory.
 3. The route calls a Python module. For example, approving a drawing sends the concept and drawing to `POST /v1/turn/save`. [turn.master](../packages/turn.py) prepares the front, then [studio.render](../packages/studio.py) calls [the pixel converter](../packages/pixel/__init__.py) and saves the assets and version in one transaction.
 4. The client receives metadata. It uses the version ID for processed pixels and the asset ID for original bytes. Clips reference the exact sprite version used to make them. Editing that sprite leaves older clips attached to their original source.
 
@@ -45,7 +45,11 @@ python -m apps.api
 | `tilesets` | Kind, tile size, terrain names, atlas PNG, seam report, color count and optional parent. |
 | `tilemaps` | Tileset ID, dimensions, corner rows and optional parent. Tile indices can be derived from the corners. |
 
-[The MCP server](../apps/mcp_server.py) calls Python directly over stdio. It reads files from `imports/` and writes PNG copies to `exports/` under the data directory. The browser downloads files through HTTP or builds them in the client. There is one shared history with no per-user or project isolation.
+[The MCP server](../apps/mcp_server.py) calls Python directly over stdio. It reads files from `imports/` and writes PNG copies to `exports/` under the data directory. The browser downloads files through HTTP or builds them in the client. MCP uses the default history. Project selection organizes data locally and offers no user access control.
+
+The API stores project metadata, snapshots and job results in `data/catalog.sqlite`. The original workspace remains at `data/studio.sqlite`. Additional projects use `data/projects/<id>/studio.sqlite`. A request-scoped project selection also follows generation work into the worker thread. The project database sets SQLite user version 1 after upgrading clip columns.
+
+On startup, Studio takes one online SQLite backup per UTC day for each existing active database and keeps seven daily copies per project. Manual copies persist separately. The service checks each copy before registering it. Restoring copies saved artwork into a new project. Backups exclude the job catalog, browser drafts and external files. Monitor disk usage, especially for generated PNGs and manual backups.
 
 ## Network and cost
 

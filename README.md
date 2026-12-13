@@ -12,6 +12,10 @@ Open [Studio](http://127.0.0.1:8765/). Switch between English and Brazilian Port
 
 **Keep Studio on localhost.** There’s no login. Other programs on your computer can access saved work and request paid generations.
 
+## Projects and recovery
+
+Open **Settings** to switch projects, create a backup or restore a copy. **Generation history** lets you download completed images after a reload. Studio keeps seven daily startup snapshots for each active project. Save work before switching browsers or ports. [Recovery details](docs/product.md#projects-and-recovery).
+
 ## Create a sprite
 
 Choose **New concept** or drop a PNG or JPEG into Studio. Select **Sprite**. Import a transparent drawing or generate one, then approve the front view. For a full turn, import or generate a 4 × 2 sheet. Export one frame or the 512 × 96 strip.

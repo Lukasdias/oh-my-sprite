@@ -1,7 +1,8 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Request, Header, HTTPException, Query, Response
 
+from apps.reliability import submit
 from apps.turn_api import Upload, image_errors
 from packages import animation, turn
 
@@ -36,17 +37,21 @@ def prompt(action: Action, direction: Direction, style: str = "",
 
 
 @animations.post("/generate")
-def generate(source: str, action: Action, direction: Direction, style: str = "",
+def generate(request: Request, source: str, action: Action, direction: Direction, style: str = "",
              intensity: Intensity = "normal", notes: Notes = "",
              paid: Annotated[str | None, Header(alias="X-OMS-Paid")] = None):
     if paid != "confirmed":
         raise HTTPException(403, "Confirm the provider request first")
-    with image_errors():
-        text = animation.instructions(action, direction, style, intensity, notes)
-        sprite = animation.reference(source, direction)
-        size = "1024x1536" if len(animation.POSES[action]) == 4 else "1536x1024"
-        data = turn.edit(animation.png(sprite), text, size)
-        return Response(data, media_type="image/png")
+
+    def work():
+        with image_errors():
+            text = animation.instructions(action, direction, style, intensity, notes)
+            sprite = animation.reference(source, direction)
+            size = "1024x1536" if len(animation.POSES[action]) == 4 else "1536x1024"
+            data = turn.edit(animation.png(sprite), text, size)
+            return Response(data, media_type="image/png")
+
+    return submit(request, b"", work)
 
 
 @animations.post("")

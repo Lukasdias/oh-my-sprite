@@ -36,6 +36,13 @@ export const labels = () => [
   tr("Left"),
   tr("Left ¾"),
 ];
+export function projectId() {
+  return new URLSearchParams(location.search).get("project") || "default";
+}
+export function draftKey(key: string) {
+  return "oms:" + projectId() + ":" + key;
+}
+export type Job = {id:string; operation:string; created:string; status:string; error?:string};
 export async function request<T>(
   path: string,
   body?: Blob | FormData,
@@ -43,15 +50,38 @@ export async function request<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const headers: Record<string, string> = {};
-  if (paid) headers["X-OMS-Paid"] = "confirmed";
-  const res = await fetch("/v1/" + path, {
+  headers["X-OMS-Project"] = projectId();
+  if (paid) {
+    headers["X-OMS-Paid"] = "confirmed";
+    headers["Idempotency-Key"] = crypto.randomUUID().replaceAll("-", "");
+  }
+  let res = await fetch("/v1/" + path, {
     method: body ? "POST" : "GET",
     body,
     headers,
     signal,
   });
+  if (paid && res.status === 202) {
+    const {id} = await res.json();
+    for (;;) {
+      const job = await request<Job>("jobs/" + id, undefined, false, signal);
+      if (job.status === "completed") return request<T>("jobs/" + id + "?result=true", undefined, false, signal);
+      if (job.status === "failed") {
+        res = Response.json({detail: job.error}, {status: 422});
+        break;
+      }
+      if (job.status === "cancelled") throw Error(tr("Generation cancelled"));
+      if (job.status === "interrupted") throw Error(tr("Generation interrupted. Check usage before retrying."));
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+  }
   if (!res.ok) {
-    const detail = String((await res.json().catch(() => ({}))).detail || "");
+    if (res.status === 429) throw Error(tr("Generation queue full. Try later."));
+    const problem = await res.json().catch(() => ({}));
+    if (problem.code === "storage_unavailable") throw Error(tr("Cannot access this workspace. Check disk space and Studio version."));
+    if (problem.code === "project_missing") throw Error(tr("Project unavailable. Open Studio from the root URL."));
+    const detail = String(problem.detail || "");
+    if (detail === "generation_failed") throw Error(tr("Generation failed. Check usage before retrying."));
     if (res.status === 413) throw Error(tr("Each image can be up to 20 MB."));
     if (detail.includes("front is locked"))
       throw Error(tr("The approved front is locked. Edit the front sprite instead."));
@@ -105,7 +135,7 @@ export async function request<T>(
       throw Error(tr("Generation timed out. Check usage before trying again."));
     throw Error(detail || tr("Could not finish. Check your connection."));
   }
-  return res.headers.get("Content-Type")?.startsWith("image/")
+  return path.includes("/export?") || res.headers.get("Content-Type")?.startsWith("image/")
     ? ((await res.blob()) as T)
     : res.json();
 }

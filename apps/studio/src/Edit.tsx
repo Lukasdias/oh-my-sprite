@@ -223,6 +223,7 @@ export async function doubled(src: string) {
 }
 
 export function PixelEditor({
+  draftId,
   src,
   width: w,
   height: h,
@@ -233,6 +234,7 @@ export function PixelEditor({
   onSave,
   onCancel,
 }: {
+  draftId: string;
   src: string;
   width: number;
   height: number;
@@ -270,9 +272,12 @@ export function PixelEditor({
   useEffect(() => {
     let live = true;
     load(src)
-      .then((data) => {
+      .then(async (data) => {
         if (!live) return;
-        pixels.current = data;
+        const cached = localStorage.getItem(draftId);
+        pixels.current = cached ? await load(cached).catch(() => data) : data;
+        if (!live) return;
+        if (pixels.current.length !== data.length) pixels.current = data;
         original.current = data.slice();
         undo.current = [];
         redo.current = [];
@@ -318,6 +323,15 @@ export function PixelEditor({
   }, [rev]);
   const over = palette.length > limit;
 
+  useEffect(() => {
+    if (!rev || !canvas.current) return;
+    try {
+      if (dirty) localStorage.setItem(draftId, canvas.current.toDataURL());
+      else localStorage.removeItem(draftId);
+    } catch {
+      fail(tr("Draft storage full. Save your work now."));
+    }
+  }, [rev, dirty, draftId]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -667,7 +681,7 @@ export function PixelEditor({
               className="soft"
               disabled={saving}
               onClick={() => {
-                if (!dirty || confirm(tr("Discard unsaved pixel edits?"))) onCancel();
+                if (!dirty || confirm(tr("Discard unsaved pixel edits?"))) { localStorage.removeItem(draftId); onCancel(); }
               }}
             >
               <X /> {tr("Cancel")}

@@ -1,6 +1,6 @@
 # HTTP and MCP reference
 
-See [setup and storage](architecture.md) for launch instructions and [the editor workflow](product.md) for the UI. The browser and MCP share a workspace. HTTP calls return their results directly.
+See [setup and storage](architecture.md) for launch instructions and [the editor workflow](product.md) for the UI. MCP shares the default browser project. Studio uses background generation. Direct generation requests without an idempotency key remain synchronous.
 
 ## Request conventions
 
@@ -8,7 +8,23 @@ Use the origin printed by the launcher or `http://127.0.0.1:8765` under Compose.
 
 The normal request limit is 20 MiB. Missing resources generally return 404, invalid images or settings 422, and oversized bodies 413. Foreign browser origins and unconfirmed generation return 403. A provider failure can also return 422. Check the response detail before resubmitting.
 
-All four paid operations require `X-OMS-Paid: confirmed` and a configured server key. They are turn generation, sprite enhancement, animation generation and tileset generation. Each returns an image. Saving it is a separate operation.
+All four paid operations require `X-OMS-Paid: confirmed` and a configured server key. They are turn generation, sprite enhancement, animation generation and tileset generation. Each produces an image. Saving it as artwork is a separate operation.
+
+## Projects, backups and generation jobs
+
+Send `X-OMS-Project` with an active project ID. Omitting it selects `default`. Validation errors include a machine-readable `code` and `detail`. Parameter errors also include field locations.
+
+| Request | Behavior |
+|---|---|
+| `GET /v1/projects` | Lists projects including archived entries. |
+| `POST /v1/projects` | Supply `name` and optionally `duplicate=true` or `backup=<id>` to copy the selected project or restore its snapshot. |
+| `POST /v1/projects/{id}` | Set `name` or `archived`. Switch away before archiving. |
+| `GET /v1/backups`, `POST /v1/backups` | List snapshots or take a verified online copy of the current project database. |
+| `GET /v1/jobs` | Latest 100 generation records in this project. |
+| `GET /v1/jobs/{id}` | Poll status or add `result=true` to download a completed PNG. |
+| `POST /v1/jobs/{id}/cancel` | Cancel a queued request. Returns 409 after the worker claims it. |
+
+To queue a paid operation send `Idempotency-Key` with 32 lowercase hexadecimal characters. The server returns 202 and the key as `id`. Repeat the same URL, bytes and key to retrieve that job. Changing the project or inputs with the same key returns 409. The worker accepts up to 16 waiting jobs. Status is `queued`, `running`, `completed`, `failed`, `cancelled` or `interrupted`. Completed PNGs remain available after a restart. Check provider usage before manually resubmitting interrupted jobs.
 
 ## Front and turntable
 

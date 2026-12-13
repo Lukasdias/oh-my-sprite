@@ -1,0 +1,28 @@
+name: Studio
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
+      - run: python scripts/check.py
+      - run: npm ci
+        working-directory: apps/studio
+      - run: npm run check && npm run build
+        working-directory: apps/studio
+      - run: python -m pip install playwright==1.66.0
+      - run: python -m tests.turn_smoke
+      - run: python -m tests.edit_smoke
+      - run: python -m tests.tiles_smoke
+      - run: docker build -t oh-my-sprite:ci .

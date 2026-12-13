@@ -1,5 +1,7 @@
+from contextlib import asynccontextmanager
 import os
 import secrets
+import sqlite3
 import socket
 import threading
 import webbrowser
@@ -8,11 +10,15 @@ from pathlib import Path
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException as StarletteError
 from fastapi.responses import JSONResponse, HTMLResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from packages import studio
+from apps import reliability
 from apps.turn_api import router
 from apps.animation_api import animations
 from apps.sprite_api import sprites
@@ -20,8 +26,19 @@ from apps.tiles_api import router as tiles
 
 load_dotenv(studio.ROOT / ".env", override=False)
 
-app = FastAPI(max_body_size=studio.LIMIT, docs_url=None, redoc_url=None, openapi_url=None)
+@asynccontextmanager
+async def lifespan(app):
+    await run_in_threadpool(reliability.recover)
+    await run_in_threadpool(reliability.startup_backup)
+    try:
+        yield
+    finally:
+        await run_in_threadpool(reliability.stop_waiting)
+
+
+app = FastAPI(lifespan=lifespan, max_body_size=studio.LIMIT, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserver"])
+app.include_router(reliability.router)
 app.include_router(router)
 app.include_router(animations)
 app.include_router(sprites)
@@ -31,15 +48,44 @@ CLIENT = Path(__file__).parent / "studio" / "dist" / "client"
 app.frontend("/assets", directory=CLIENT / "assets", fallback=None, check_dir=False)
 
 
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request, exc):
+    return JSONResponse({"code": "invalid_request", "detail": "Invalid request parameters",
+                         "fields": [list(e["loc"]) for e in exc.errors()]}, 422)
+
+
+@app.exception_handler(StarletteError)
+async def error(request, exc):
+    if not isinstance(exc.detail, str):
+        return await http_exception_handler(request, exc)
+    code = {403: "forbidden", 404: "missing", 409: "conflict", 413: "too_large",
+            422: "invalid_request", 429: "busy"}.get(exc.status_code, "request_failed")
+    return JSONResponse({"code": code, "detail": exc.detail}, exc.status_code, headers=exc.headers)
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     origin = request.headers.get("origin")
     if origin and origin != "http://" + request.headers["host"]:
-        return Response(status_code=403)
+        return JSONResponse({"code": "forbidden", "detail": "Forbidden"}, 403)
     if request.url.path.startswith("/v1/") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
-        return Response(status_code=403)
+        return JSONResponse({"code": "forbidden", "detail": "Forbidden"}, 403)
+    try:
+        return await serve_project(request, call_next)
+    except (sqlite3.Error, OSError):
+        return JSONResponse({"code": "storage_unavailable", "detail": "Workspace unavailable"}, 503)
+
+
+async def serve_project(request, call_next):
+    project = request.headers.get("X-OMS-Project", "default")
+    if project != "default" and not await run_in_threadpool(reliability.project_exists, project):
+        return JSONResponse({"code": "project_missing", "detail": "Unknown project"}, 404)
+    token = studio.PROJECT.set(project)
     request.state.nonce = secrets.token_urlsafe(20)
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    finally:
+        studio.PROJECT.reset(token)
     response.headers.update({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
                              "Content-Security-Policy": f"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'nonce-{request.state.nonce}'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
     return response
@@ -90,7 +136,7 @@ async def render(request: Request, width: int = 64, height: int = 96, colors: in
     except KeyError:
         raise HTTPException(404, "Unknown source")
     except ValueError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=422)
+        raise HTTPException(422, str(exc)) from exc
 
 
 if __name__ == "__main__":

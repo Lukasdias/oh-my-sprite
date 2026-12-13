@@ -1,3 +1,5 @@
+import { Projects, useProjects } from "./Projects";
+import { draftKey, projectId } from "./api";
 import { Spinner } from "./Spinner";
 import i18n, { tr } from "./i18n";
 import { BrandedStudio, Logo } from "./Splash";
@@ -176,6 +178,7 @@ export default function Studio() {
   );
 }
 function Editor({ tab, visible, add, browse, report }: EditorProps) {
+  const project = useProjects().data?.find(p => p.id === projectId());
   const [animating, animate] = useState(false);
   const [tiling, tile] = useState(tab.destination === "tilemap");
   const [incoming, setIncoming] = useState<File>();
@@ -434,6 +437,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
         "sprites/" + parent.id + "/revise?kind=pixels",
         body,
       );
+      localStorage.removeItem(draftKey("pixels:" + parent.id + ":" + at));
       open(v);
       if (sheet) I(at);
     }, tr("Saving version"));
@@ -702,6 +706,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
             onClick={() => M("prefs")}
           >
             <Settings2 />
+            {project && project.id !== "default" && <span className="hidden md:block truncate max-w-28">{project.name}</span>}
           </Btn>
           <Btn
             aria-label={tr("Show adjustments")}
@@ -879,6 +884,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
           {tool === "pixels" && frame && version ? (
             <PixelEditor
               key={version.id + ":" + index}
+              draftId={draftKey("pixels:" + version.id + ":" + index)}
               src={frame}
               width={width}
               height={height}
@@ -1347,6 +1353,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
             )}
             {modal === "prefs" && (
               <>
+                <Projects />
                 <label className="language">
                   {tr("Language")}
                   <select

@@ -1,3 +1,4 @@
+import { draftKey } from "./api";
 import { Spinner } from "./Spinner";
 import { Progress } from "./Workspace";
 import { tr } from "./i18n";
@@ -226,7 +227,7 @@ function restore(clip: Clip | undefined, motion: Motion): Draft {
   };
   if (!clip) return base;
   try {
-    const draft = JSON.parse(sessionStorage.getItem("clip:" + clip.id) || "null");
+    const draft = JSON.parse(localStorage.getItem(draftKey("clip:" + clip.id)) || "null");
     if (
       Number.isInteger(draft?.fps) &&
       draft.fps >= 1 &&
@@ -363,7 +364,7 @@ function Timeline({
         return;
       }
       review(undefined);
-      if (input === "save") sessionStorage.removeItem("clip:" + result.parent);
+      if (input === "save") localStorage.removeItem(draftKey("clip:" + result.parent));
       open(result);
     },
     onSettled: () => client.invalidateQueries({ queryKey: ["clips", source] }),
@@ -422,6 +423,7 @@ function Timeline({
           ? tr("Saving version")
           : tr("Importing sheet");
   const savedHolds = clip?.holds ?? initial.map(() => 1);
+  const [storageFull, setStorageFull] = useState(false);
   const dirty =
     !!clip &&
     (clip.fps !== fps ||
@@ -430,9 +432,12 @@ function Timeline({
       holds.some((n, i) => n !== savedHolds[i]));
   useEffect(() => {
     if (!clip) return;
-    const key = "clip:" + clip.id;
-    if (dirty) sessionStorage.setItem(key, JSON.stringify({ fps, order, mode, holds }));
-    else sessionStorage.removeItem(key);
+    const key = draftKey("clip:" + clip.id);
+    try {
+      if (dirty) localStorage.setItem(key, JSON.stringify({ fps, order, mode, holds }));
+      else localStorage.removeItem(key);
+      setStorageFull(false);
+    } catch { setStorageFull(true); }
   }, [clip, dirty, fps, order, mode, holds]);
   const total = path.reduce((sum, p) => sum + holds[p], 0) / fps;
   const previous = path[(step - 1 + path.length) % path.length];
@@ -590,6 +595,7 @@ function Timeline({
             </small>
           </>
         )}
+        {storageFull && <p role="alert">{tr("Draft storage full. Save your work now.")}</p>}
         {(job.error || sheet.error) && (
           <p role="alert">{(job.error || sheet.error)?.message}</p>
         )}
