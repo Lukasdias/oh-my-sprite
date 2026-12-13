@@ -1,16 +1,26 @@
-# Product specification · first release
+# Working in Studio
 
-## Outcome
+Choose **New concept** or drop a PNG or JPEG onto the editor. Choose **Sprite** for a character or **Tilemap** for terrain. Choosing a destination alone makes no paid request. Use **Tiles** to reuse a concept already open in the sprite editor.
 
-An artist imports a concept, compares it with a small redraw and opens an editable sprite in Aseprite. A developer can perform the same operations from an MCP client with the desktop closed. The key artistic test is recognizability at native size.
+## Sprite and animation
 
-The example suggests a white-haired character with amber goggles, an orange cape and oversized gloves. Keep those cues readable while simplifying clothing and exaggerating the head. Treat the example as a private visual reference. Use original synthetic fixtures in the public repo.
+1. Import a transparent front drawing or generate one from the concept. Compare it with the concept and approve it to save the first 64 × 96 front.
+2. Use **Edit sprite** for pencil, eraser, fill, eyedropper, mirror and outline tools. **Double pixels** enlarges a 64 × 96 sprite to 128 × 192 locally. **AI enhance** can add an effect or request more detail at a higher density. Accepting an enhancement or saving a pixel edit creates a version.
+3. For eight views, import or generate a landscape sheet with four columns and two rows. Studio keeps the approved front in the first cell and assembles the other seven views in row order. The saved strip is eight cells wide. To change the front, edit the source and rebuild the turn.
+4. Choose **Animate** on a saved sprite. A single front uses S. A turntable gives eight directions. Import a two-row sheet or generate one with an action, style, intensity and notes. Review generated poses for unwanted changes of facing. Prompt instructions cannot guarantee consistent direction.
+5. Adjust frame order, FPS, playback and holds. Save a revision before leaving. The PNG strip contains the pixels. Export the JSON as well to retain playback timing.
 
-## Character studio
+## Terrain and maps
 
-Create one front-facing master by default. Require approval before optional eight-view generation. Keep the approved front unchanged, allow individual non-front redraws and export a strip of eight frames. Edit pixels by hand, or request an AI effect or higher pixel density, and accept the result as a new version. The local demo uses pre-generated artwork. See [the current workflow](../README.md) for server-side image provider configuration.
+Choose **Top-down** for two opaque terrains or **Platformer** for ground against air. Pick 16 or 32 px tiles. The concept guides the generated artwork. It does not define the map layout.
 
-## Acceptance cases
+Import a 4 × 4 sheet or generate one. Inspect the seam warnings before accepting the tileset. Paint the corners of the map and Studio selects the tile for each surrounding cell. Save the map before exporting. Choose ZIP to keep the TMJ, TMX, external TSX and PNG together.
+
+## What has been checked
+
+[The evidence register](../evidence.json) maps each case to its status and automated test where available. Provider tests use simulated responses. The [API reference](mvp.md) includes commands to rerun checks. Dated review notes document particular builds and fixtures.
+
+### Automated cases
 
 | ID | Observable result |
 |---|---|
@@ -19,10 +29,7 @@ Create one front-facing master by default. Require approval before optional eigh
 | BRAND-01 | Studio permits local WebAssembly without general script evaluation. Startup options return demo and provider flags without a login. |
 | PIX-01 | A synthetic 2×2 sprite enlarged uniformly 4× recovers its original pixels with a 2×2 target and sufficient palette budget. |
 | PIX-02 | A tall asymmetric figure fits the canvas without stretching or clipping. Alpha 127 becomes transparent and 128 becomes opaque at the default cutoff. Visible colors stay within budget. |
-| ART-01 | At 1× a reviewer identifies the intended silhouette and defining cues. At 8× inspect stray pixels, jagged clusters and halos. Record findings per revision. |
-| ASE-01 | Export to a Windows path containing spaces and accents. Reopen in Aseprite, confirm canvas, layer and frame count, edit one pixel in a copy and compare the original rendered RGBA with the PNG. |
-| JOB-01 | Cancel during processing, restart the service and retry. No partial version appears, prior exports remain byte-identical and the retry has its own ID. |
-| MCP-01 | With desktop closed and provider keys unset, a real MCP client imports a redraw, processes it, previews it and exports PNG. Desktop history later shows the same version ID. |
+| MCP-01 | With the browser server stopped and provider keys unset, a real MCP client imports a redraw, processes it, previews it and exports PNG. The API later returns the same version ID. |
 | API-01 | Confirmed sheet edits use the SDK with the approved reference and expected settings. Missing confirmation or key makes no request. |
 | API-02 | A simulated exhausted balance produces one request and a safe diagnostic. |
 | ANIM-01 | Idle, walk and run grids preserve native offsets, threshold alpha and use the sprite palette deterministically. |
@@ -47,16 +54,21 @@ Create one front-facing master by default. Require approval before optional eigh
 | TILE-06 | Export produces a Tiled TMJ, TMX and TSX with a corner Wang set, plus the tileset PNG, in one zip. |
 | TILE-07 | Tileset generation requires confirmation and sends the concept image with corner-by-corner instructions as a square request, opaque for top-down and transparent for platformer. It returns an unsaved candidate. |
 | TILE-08 | With no provider key, tileset generation makes no request. Gemini requests use a 1:1 aspect. |
-| TILE-09 | A map exported as zip opens in Tiled 1.11 with the tileset, terrain set and painted layout intact. |
 | REV-01 | Approved redraws reference the original, which remains readable beyond the default history limit. |
+
+### Requires visual review
+
+| ID | Observable result |
+|---|---|
+| ART-01 | At 1× a reviewer identifies the intended silhouette and defining cues. At 8× inspect stray pixels, jagged clusters and halos. Record findings per revision. |
+
+### Planned checks and features
+
+Studio currently has no native Aseprite exporter or durable jobs. The full offline workflow and reopening an export in Tiled remain unverified.
+
+| ID | Observable result |
+|---|---|
+| ASE-01 | Export to a Windows path containing spaces and accents. Reopen in Aseprite, confirm canvas, layer and frame count, edit one pixel in a copy and compare the original rendered RGBA with the PNG. |
+| JOB-01 | Cancel during processing, restart the service and retry. No partial version appears, prior exports remain byte-identical and the retry has its own ID. |
+| TILE-09 | A map exported as zip opens in Tiled 1.11 with the tileset, terrain set and painted layout intact. |
 | LOCAL-01 | Block outbound networking and complete import through PNG export. A corrupt image, blank sprite and out-of-project path each fail without creating a version. |
-
-## Delivery order
-
-1. Local deterministic processing and PNG fixtures.
-2. Shared SQLite history, local API and MCP.
-3. Browser studio with configured image generation, comparison and export.
-4. Project isolation, durable jobs and desktop packaging. Evaluate optional providers separately.
-5. Native Aseprite integration and Windows round trip when the editor is available.
-
-See [the MVP contract](mvp.md) for implemented behavior. Automatic directional consistency, automatic body-part layers and account sync remain outside this release.

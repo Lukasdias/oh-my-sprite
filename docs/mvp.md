@@ -1,21 +1,31 @@
-# Implemented MVP contract
+# HTTP and MCP reference
 
-The first release runs a local browser studio. The longer-term architecture in architecture.md remains a proposal. The FastAPI service and stdio MCP server call packages/studio.py directly. Neither needs the other running. One SQLite transaction saves the original and processed PNG after successful synchronous conversion. This version has one shared workspace, a page-local TanStack Query queue for confirmed generations, no durable server queue and no project isolation.
+See [setup and storage](architecture.md) for launch instructions and [the editor workflow](product.md) for the UI. The browser and MCP share a workspace. HTTP calls return their results directly.
 
-## Character workflow
+## Request conventions
 
-The root page handles character generation. Studio currently has no login or session token. Only run it on a trusted machine.
+Use the origin printed by the launcher or `http://127.0.0.1:8765` under Compose. Parameters below go in the query string unless marked as body fields. Send raw image bytes for image uploads. The two exceptions to the raw-body pattern are multipart front approval and JSON map saves.
 
-- GET /v1/turn/options reports demo and provider booleans. The provider flag means the server has a key for the configured service, without validating live access. Both generation routes use the same server configuration. Prompt endpoints remain available for API compatibility. GET /v1/turn/prompt takes view and notes. GET /v1/turn/demo/{name} reads one of three fixed local example images.
-- POST /v1/turn/approve receives a raw transparent PNG and returns a saved master record.
-- POST /v1/turn/assemble takes master (version ID), view=sheet and raw PNG bytes. For a replacement supply previous (sheet version ID) and view from SE, E, NE, N, NW, W, SW. Returns a new version with direction order and geometric warnings.
-- POST /v1/turn/generate is an optional paid image request. Pass view, notes and raw concept bytes for master generation or master ID for other views. Requires X-OMS-Paid set to confirmed and an environment key. Returns a candidate PNG. No automatic retries.
+The normal request limit is 20 MiB. Missing resources generally return 404, invalid images or settings 422, and oversized bodies 413. Foreign browser origins and unconfirmed generation return 403. A provider failure can also return 422. Check the response detail before resubmitting.
 
-MCP hosts can call sprite_prompt with view master, sheet or a replacement code. Use host image generation and put returned files under data/imports. After the user approves the drawing, call approve_master(filename), then assemble_turntable(master_id, filename). For replacement also pass view and previous_id. Use preview_sprite and export_sprite with each result ID. MCP invokes no paid provider.
+All four paid operations require `X-OMS-Paid: confirmed` and a configured server key. They are turn generation, sprite enhancement, animation generation and tileset generation. Each returns an image. Saving it is a separate operation.
 
-## Local API
+## Front and turntable
 
-Run python -m apps.api from the repository virtual environment. The launcher prints a loopback URL with a random port. Docker uses http://127.0.0.1:8765/. Never expose the server through a public tunnel.
+| Request | Input and result |
+|---|---|
+| `GET /v1/turn/options` | Returns `provider` for a configured key and `demo` when all three demo files exist. |
+| `GET /v1/turn/demo/{name}` | Reads `concept.png`, `master.png` or `sheet.png` under the workspace demo directory. Pass the name without the extension. |
+| `GET /v1/turn/prompt` | Pass `view` and optional `notes` up to 800 characters to get the instructions. |
+| `POST /v1/turn/generate` | For `view=master` send the concept bytes. For `sheet` or a replacement direction pass the saved front ID as `master`. Accepts optional `notes`. |
+| `POST /v1/turn/save` | Studio approval. Send multipart files `concept` and `drawing` (20 MiB each). Optional query parameter `parent` links a redraw. Returns the saved front version. |
+| `POST /v1/turn/approve` | Send a transparent drawing PNG alone to save a front without a concept. |
+| `GET /v1/turn/front/{version}` | Fetch a version by its ID even when it falls outside recent history. Use the sheet’s `master_id` to get its front. |
+| `POST /v1/turn/assemble` | Send a PNG and `master`. Use `view=sheet` for a full turn or supply a non-front `view` and `previous` sheet ID for a replacement. Returns a saved version and warnings. |
+
+The input grid reads left to right, first S, SE, E, NE and then N, NW, W, SW. Assembly uses the saved front for S. Studio submits sheet and replacement results directly to assembly. A front drawing waits for approval.
+
+## Conversion and history
 
 | Endpoint | Contract |
 |---|---|
@@ -23,7 +33,15 @@ Run python -m apps.api from the repository virtual environment. The launcher pri
 | GET /v1/versions | Newest first, default limit=50. Increase limit to retrieve older records. |
 | GET /v1/images/{id} | Version PNG. Use asset_id with ?original=true for the original. |
 
-Expect 403 for foreign origins, 404 for missing IDs, 413 for oversized bodies and 422 for invalid settings or image data.
+The general converter accepts a single static PNG or JPEG up to 32 million pixels. Width ranges from 1 to 1024, height from 1 to 512, colors from 2 to 256 and alpha cutoff from 1 to 255. Defaults are 64 × 96, 32 colors and cutoff 128. These ranges apply to conversion. The sprite editor supports the three cell sizes below.
+
+For a local conversion in PowerShell, put a synthetic image named `bot.png` in the working directory. This writes a version to the running Studio workspace.
+
+```powershell
+$base = 'http://127.0.0.1:8765'
+$v = Invoke-RestMethod -Method Post -Uri "$base/v1/render?name=bot" -InFile ./bot.png -ContentType image/png
+Invoke-WebRequest -Uri "$base/v1/images/$($v.id)" -OutFile ./bot-preview.png
+```
 
 ## MCP setup
 
@@ -45,24 +63,9 @@ Create data/imports and put a transparent PNG named bot.png there. Ask the clien
 
 Only connect a trusted client. Tools can see the shared history and preview saved sprites. The imports folder accepts direct PNG and JPEG filenames only. export_sprite writes unique files under data/exports. Set OMS_DATA to the same absolute directory in both processes to relocate the workspace. The default data/studio.sqlite stores originals and versions indefinitely. Keep private data outside Git.
 
-## Reproduce verification
-
-From the project root after installing requirements, use the virtual environment Python.
-
-```powershell
-.venv/Scripts/python.exe -m unittest discover -v
-.venv/Scripts/python.exe scripts/check.py
-.venv/Scripts/python.exe -m pip install playwright==1.66.0
-.venv/Scripts/python.exe -m tests.turn_smoke
-```
-
-The last two commands are optional. Build Studio first and install Chrome for the browser test. Browser and MCP tests use temporary workspaces. TestClient may emit a Starlette deprecation warning about httpx. The mock-free MCP test starts a separate stdio process and reads its saved version through the API.
+The remaining tools use a supplied drawing. Call `sprite_prompt(view, notes)` to obtain instructions, `approve_master(filename)` to save a front, then `assemble_turntable(master_id, filename)` for a sheet. To replace one direction include `view` and `previous_id`. None of these tools calls an image provider. MCP has no clip, enhancement or tilemap tools.
 
 ## Animation and revision API
-
-The local browser API uses the same SQLite workspace. Existing records need no rewrite.
-POST /v1/turn/save accepts an optional parent version ID for a redraw. Sheet replacements
-use previous. Each returns a new sprite ID and parent_id when linked.
 
 - GET /v1/animations?source=ID returns clip metadata newest first for that exact sprite version.
 - GET /v1/animations/options lists each action with its frame count, default playback and
@@ -72,20 +75,20 @@ use previous. Each returns a new sprite ID and parent_id when linked.
   300 characters). Each cell repeats the selected camera view. Running has airborne phases on
   frames 4 and 8. Options add lines but never change the per-cell facing rows.
 - POST /v1/animations/generate takes the same parameters plus source and requires X-OMS-Paid set to confirmed.
-  It returns a candidate PNG. The editor shows both rows for visual review. Accepting
+  It returns a candidate PNG. Use two equal rows with two columns for four poses or four columns for eight poses. The editor shows both rows for visual review. Accepting
   imports it, rejecting it creates no clip. Direction is reviewed by the artist.
   Rejection does not reverse a provider charge. Manual PNG imports save immediately.
 - POST /v1/animations takes raw PNG bytes, source, action, direction, fps (1-30), optional
-  parent clip ID, playback (loop, pingpong or once) and one repeated hold (1-8) per frame.
+  parent clip ID, playback (loop, pingpong or once) and optionally one repeated hold (1-8) per frame.
   A single sprite uses S. Other directions require a saved turntable. Frames use the source
   cell size. Returns id, source, parent, action, direction, fps, playback, holds and created
   (UTC). Holds is null when every frame lasts one tick. Jump, attack and hurt default to once.
 - GET /v1/animations/{id} returns the immutable PNG strip.
 - POST /v1/animations/{id}/revise takes fps, repeated order parameters containing
-  a zero-based permutation, and optional playback and holds. Holds follow the new order.
+  a zero-based permutation, and optional playback and repeated hold parameters. Holds follow the new order.
   It creates a child clip. A prior revision can have multiple children.
 
-Animation controls are browser-only. MCP retains its original tool set.
+Studio builds the timing JSON download in the browser. The strip endpoint returns PNG bytes only.
 
 ## Sprite editing API
 
@@ -117,23 +120,38 @@ nw·8 + ne·4 + sw·2 + se encodes which corners show terrain B. Top-down sets b
 opaque terrains. Platformer sets use transparent air as terrain A and always clear tile 0.
 Isometric sets are not supported yet.
 
-- GET /v1/tiles/options lists kinds, sizes and default terrains.
+- GET /v1/tiles/options lists kinds (topdown and platformer), sizes and default terrains.
 - GET /v1/tiles/prompt takes kind, size, a, b (each up to 40 characters) and notes (up to
   300). It returns the exact instructions, with one corner line per tile.
-- POST /v1/tiles/generate takes the concept PNG as the body plus the same parameters and
-  requires X-OMS-Paid set to confirmed. It sends one 1024×1024 request (opaque background for
+- POST /v1/tiles/generate takes the concept PNG or JPEG as the body plus the same parameters and
+  requires X-OMS-Paid set to confirmed. It requests a square image (1024 × 1024 for OpenAI, 1:1 for Gemini) (opaque background for
   top-down, transparent for platformer) and returns the provider's sheet as an unsaved PNG.
   The concept is used for style only.
-- POST /v1/tiles/check takes a generated or imported 4 × 4 sheet without a request. It returns
+- POST /v1/tiles/check takes a generated or imported 4 × 4 sheet without calling a provider. It returns
   the cleaned atlas as a data URL, the color count and a seam report. Top-down sheets must be
   fully opaque. Platformer alpha is thresholded at 128.
-- POST /v1/tilesets saves an accepted sheet as a new record. Tiles share one palette of at most
-  32 colors with hard alpha. GET /v1/tilesets lists them. /png and /tsx return the atlas and a
+- POST /v1/tilesets takes the raw sheet, kind, size, a, b and optional parent tileset ID. Tiles share one palette of at most
+  32 colors with hard alpha. GET /v1/tilesets lists them. GET /v1/tilesets/{id}/png and GET /v1/tilesets/{id}/tsx return the atlas and a
   Tiled tileset with a corner Wang set.
 - Seams are scored on every edge that autotiling can place side by side. The score is a
   heuristic for review. It never edits the tiles.
-- GET /v1/tilemaps/sample returns a seeded terrain grid. POST /v1/tilemaps saves a map of up
+- GET /v1/tilemaps/sample takes tileset, width (24), height (14) and seed (0). It returns terrain and tile indices. POST /v1/tilemaps takes JSON with tileset, width, height, terrain and optional parent. It saves a map of up
   to 128 × 128 tiles as corner terrain, (width + 1) × (height + 1) strings of 0 and 1, linked
-  to its parent map. GET /v1/tilemaps?tileset= lists maps.
+  to its parent map. GET /v1/tilemaps?tileset=ID lists maps. GET /v1/tilemaps/{id} reads a saved map.
 - GET /v1/tilemaps/{id}/export?format=tmj|tmx|zip returns Tiled 1.10 JSON, TMX with CSV data,
   or a zip of both with the TSX and PNG. Platformer air exports as an empty cell (gid 0).
+
+## Reproduce verification
+
+From the project root after installing requirements, use the virtual environment Python.
+
+```powershell
+.venv/Scripts/python.exe -m unittest discover -s tests -v
+.venv/Scripts/python.exe scripts/check.py
+.venv/Scripts/python.exe -m pip install playwright==1.66.0
+.venv/Scripts/python.exe -m tests.turn_smoke
+.venv/Scripts/python.exe -m tests.edit_smoke
+.venv/Scripts/python.exe -m tests.tiles_smoke
+```
+
+The last four commands are optional. Build Studio first and install Chrome for the browser test. Browser and MCP tests use temporary workspaces. TestClient may emit a Starlette deprecation warning about httpx. The mock-free MCP test starts a separate stdio process and reads its saved version through the API.

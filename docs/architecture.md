@@ -1,54 +1,58 @@
-# Proposed architecture and interface contract
+# How Studio runs
 
-All names and defaults below are design decisions for implementation. Inspect installed versions and upstream documentation before choosing SDK calls.
+Studio is a React application served by FastAPI. A separate Python process exposes seven sprite tools over MCP. Both processes open the same local SQLite file when configured with the same data directory. Either can run alone.
 
-## Ownership
+## Start the browser editor
 
-- **apps/desktop** uses Tauri, React and TypeScript. Render previews with nearest-neighbor sampling. Generate client types from FastAPI OpenAPI.
-- **apps/mcp** is a Python stdio adapter. Keep stdout for protocol traffic. Translate tool arguments into the same API requests as desktop.
-- **apps/api** runs FastAPI on loopback. The local Studio currently runs without authentication. Docker publishes only on 127.0.0.1. Reject cross-origin browser requests and keep paid generation behind explicit confirmation. Verify service identity and protocol version before reusing it. Reject unknown origins. Keep jobs alive when a client closes.
-- **packages/engine** owns jobs and versioning. **packages/pixel** owns pure transforms. **packages/aseprite** owns CLI and Lua. **packages/storage** owns SQLite migrations and files. **packages/providers** owns optional generation adapters. Keep framework imports outside the processing core.
+From the repository root, run `docker compose up -d --build studio` and open [127.0.0.1:8765](http://127.0.0.1:8765/). [Compose](../compose.yaml) publishes the container port on loopback and mounts `./data` at `/app/data`.
 
-## Contract v1
+For frontend work, run `docker compose up --build --watch studio`. Changes under `apps/studio` trigger a rebuild. The watch excludes dependencies, build outputs and the Rive source directory. Save drafts before reloading. Rebuild manually after Python changes.
 
-| MCP tool | HTTP | Input → result |
-|---|---|---|
-| create_project | POST /v1/projects | name → project_id |
-| import_asset | POST /v1/assets | project_id, role (concept or redraw), multipart image → asset_id, dimensions, sha256 |
-| process_sprite | POST /v1/jobs | request below → 202 with job_id and queued state |
-| get_job | GET /v1/jobs/{id} | job_id → state, stage, version_id on success or error on failure |
-| cancel_job | POST /v1/jobs/{id}/cancel | job_id → current state |
-| list_versions | GET /v1/projects/{id}/versions | project_id → newest first, settings and source IDs |
-| preview_sprite | GET /v1/versions/{id}/preview | version_id → PNG bytes returned as MCP image content |
-| export_sprite | POST /v1/exports | version_id, format (png or aseprite), open=false → export_id and local output path |
+For a native launch, activate a Python virtual environment and run these commands from the root.
 
-Example processing request with opaque illustrative IDs
-
-```json
-{
-  "project_id": "p1",
-  "concept_id": "a1",
-  "redraw_id": "a2",
-  "width": 64,
-  "height": 96,
-  "colors": 32,
-  "alpha_cutoff": 128,
-  "crop": null
-}
+```sh
+python -m pip install -r requirements.txt
+npm --prefix apps/studio ci
+npm --prefix apps/studio run build
+python -m apps.api
 ```
 
-For direct conversion omit concept_id and provide the working asset as redraw_id. Validate ownership, asset roles and integer ranges. Proposed bounds are 1–512 per side, 2–256 visible colors and cutoff 1–255. Crop uses source pixels [x,y,width,height] wholly inside the decoded image. Reject unknown fields. Return errors as {code, stage, message, retryable}. Distinguish invalid input (422), missing resource (404), state conflict (409) and unavailable dependency (503). Never expose raw provider responses.
+[The launcher](../apps/api.py) prints a random loopback port and opens a browser unless `OMS_NO_BROWSER` is set. It serves `apps/studio/dist/client/_shell.html` at `/` and compiled files under `/assets`. A 503 at the root means the shell is missing. Build the client before restarting.
 
-## Processing and storage
+## From a tab to disk
 
-Decode with orientation applied. Bound input to 20 MiB and 32 megapixels before allocating full buffers. Reject animated inputs. Apply crop, then sample uniform pixel blocks only when alignment is established. Otherwise fit with nearest-neighbor sampling, center horizontally and bottom-align on transparent padding. Warn on opaque backgrounds. Threshold alpha, zero hidden RGB, reject empty output and quantize visible RGB only with stable tie breaking and no dithering. Preserve already compliant colors. Record algorithm version and settings. Automatic background removal and grid inference are optional experiments.
+1. [Studio.tsx](../apps/studio/src/Studio.tsx) holds a newly selected file until the artist chooses Sprite or Tilemap. [Workspace.tsx](../apps/studio/src/Workspace.tsx) manages tabs. Switching views can preserve drafts in memory. Reloading loses unsaved work.
+2. The client sends HTTP requests to the same origin. TanStack Query serializes mutations that share the `paid-images` scope within the page. The server handles work during the request. There is no persistent job queue, cancellation endpoint or restart recovery.
+3. The route calls a Python module. For example, approving a drawing sends the concept and drawing to `POST /v1/turn/save`. [turn.master](../packages/turn.py) prepares the front, then [studio.render](../packages/studio.py) calls [the pixel converter](../packages/pixel/__init__.py) and saves the assets and version in one transaction.
+4. The client receives metadata. It uses the version ID for processed pixels and the asset ID for original bytes. Clips reference the exact sprite version used to make them. Editing that sprite leaves older clips attached to their original source.
 
-Store projects, assets, jobs, versions and exports in SQLite under the user data directory. Use generated IDs as filenames. Each version references its parent if any, source hashes, settings, provenance and output hash. Write temporary files on the destination volume, validate, then publish under unique names before committing DB references. Reconcile orphan files on startup without deleting user files.
+| Feature | Browser | HTTP | Processing |
+|---|---|---|---|
+| Front and eight views | [Studio](../apps/studio/src/Studio.tsx) | [turn_api](../apps/turn_api.py) | [turn](../packages/turn.py) |
+| Pixel revisions and enhancements | [Edit](../apps/studio/src/Edit.tsx) | [sprite_api](../apps/sprite_api.py) | [edit](../packages/edit.py) |
+| Clips | [Animation](../apps/studio/src/Animation.tsx) | [animation_api](../apps/animation_api.py) | [animation](../packages/animation.py) |
+| Tilesets and maps | [Tiles](../apps/studio/src/Tiles.tsx) | [tiles_api](../apps/tiles_api.py) | [tiles](../packages/tiles.py) |
 
-A single worker claims queued jobs. Running jobs transition to succeeded, failed or cancelled. Serialize cancellation against final commit. Terminal states are immutable. Mark interrupted running jobs failed on restart. Poll get_job in v1. Retries create new jobs.
+## Workspace
 
-## Trust boundaries
+[studio.db()](../packages/studio.py) creates `data/studio.sqlite` and missing tables on first use. Set `OMS_DATA` in the process environment **before launch** to change the native path. The storage module resolves it before the API loads the repository .env file.
 
-MCP imports may read only selected project import roots after resolving symlinks and Windows junctions. Reject traversal, device paths and network shares. Desktop uses an explicit file picker. API accepts bytes and IDs. Derive export destinations internally. Run a configured Aseprite executable with an argument array, bundled script, timeout and captured diagnostics. Check the resulting file independently of exit status.
+| Table | Stored data |
+|---|---|
+| `assets` | Original bytes and name. A saved concept and its redraw have separate IDs. |
+| `versions` | Asset ID, processed PNG, timestamp and JSON settings including applicable parent, concept and master IDs. |
+| `clips` | Source version, optional parent clip, action, direction, strip PNG, FPS, playback and holds. Opening an older database adds missing playback columns and defaults existing clips to loop. |
+| `tilesets` | Kind, tile size, terrain names, atlas PNG, seam report, color count and optional parent. |
+| `tilemaps` | Tileset ID, dimensions, corner rows and optional parent. Tile indices can be derived from the corners. |
 
-Keep storage local with no Supabase. Each builder supplies their own configuration. Agent mode never reads host cookies or subscription tokens. External agents may process images remotely. Standalone cloud requests require an explicitly selected provider, disclosure of uploaded data and the user's key. Store keys in OS credential storage or local development environment. Never fall back to a paid provider. Keep credentials, prompts and image bytes out of logs. Use synthetic data and fake providers in CI.
+[The MCP server](../apps/mcp_server.py) calls Python directly over stdio. It reads files from `imports/` and writes PNG copies to `exports/` under the data directory. The browser downloads files through HTTP or builds them in the client. There is one shared history with no per-user or project isolation.
+
+## Network and cost
+
+Keep the service on a trusted machine. There is no login. FastAPI checks the Host header, rejects mismatched browser origins and blocks same-site and cross-site fetches to `/v1/`. Local programs can read saved work and supply the paid-request header themselves.
+
+Configure one provider in [the root environment](../.env.example). The [adapter](../packages/turn.py) uses `OPENAI_API_KEY` for `OMS_IMAGE_PROVIDER=openai` (default) or `GEMINI_API_KEY` for `gemini`. Restart the native process or recreate the Compose service after changes. The options endpoint checks configuration only. It cannot establish model access or available credit.
+
+Generation sends the applicable reference image and instructions to that provider. Local conversion, manual edits, sheet imports, map painting and exports require no provider key. Requests have no automatic provider fallback. If a request times out, check usage before retrying. Closing the tab or rejecting a result cannot undo a provider charge.
+
+See [HTTP and MCP reference](mvp.md) for request formats and [workflows and evidence](product.md) for coverage.
