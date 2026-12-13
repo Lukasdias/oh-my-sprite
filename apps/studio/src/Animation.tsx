@@ -1,11 +1,26 @@
 import { Spinner } from "./Spinner";
 import { Progress } from "./Workspace";
 import { tr } from "./i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowLeftRight,
+  Ghost,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import { Logo } from "./Splash";
+import { Confirm, Instructions } from "./Edit";
 import { angles, codes, download, request, split } from "./api";
 
+type Mode = "loop" | "pingpong" | "once";
 type Clip = {
   id: string;
   source: string;
@@ -14,7 +29,10 @@ type Clip = {
   fps: number;
   created: string;
   parent?: string;
+  playback: Mode;
+  holds: number[] | null;
 };
+type Motion = { frames: number; playback: Mode; styles: string[] };
 type Props = {
   source: string;
   configured: boolean;
@@ -22,14 +40,60 @@ type Props = {
   initialIndex: number;
   views: string[];
   visible: boolean;
+  cell: number[];
   close: () => void;
 };
-const actions = ["idle", "walk", "run"] as const;
-const motionHints = {
-  idle: "Breathe gently with both feet planted.",
-  walk: "Walk in place with one foot always grounded.",
-  run: "Run in place with high knees, bent arms and two airborne poses.",
-};
+type Action = "idle" | "walk" | "run" | "jump" | "attack" | "hurt";
+const actions: Action[] = ["idle", "walk", "run", "jump", "attack", "hurt"];
+const motionHints = (): Record<Action, string> => ({
+  idle: tr("Breathe gently with both feet planted."),
+  walk: tr("Walk in place with one foot always grounded."),
+  run: tr("Run in place with high knees, bent arms and two airborne poses."),
+  jump: tr("Jump straight up and land on the same floor line."),
+  attack: tr("One strike with the weapon or hands from the reference."),
+  hurt: tr("Brief flinch from a hit, without turning."),
+});
+const actionLabels = (): Record<Action, string> => ({
+  idle: tr("idle"),
+  walk: tr("walk"),
+  run: tr("run"),
+  jump: tr("jump"),
+  attack: tr("attack"),
+  hurt: tr("hurt"),
+});
+const styleLabels = (): Record<string, string> => ({
+  calm: tr("Calm"),
+  alert: tr("Alert"),
+  tired: tr("Tired"),
+  casual: tr("Casual"),
+  brisk: tr("Brisk"),
+  sneak: tr("Sneaking"),
+  jog: tr("Jog"),
+  sprint: tr("Sprint"),
+  hop: tr("Small hop"),
+  high: tr("High jump"),
+  slash: tr("Slash"),
+  thrust: tr("Thrust"),
+  overhead: tr("Overhead"),
+  light: tr("Light hit"),
+  heavy: tr("Heavy hit"),
+});
+const modeLabels = (): Record<Mode, string> => ({
+  loop: tr("Loop"),
+  pingpong: tr("Ping-pong"),
+  once: tr("Once"),
+});
+const modeHints = (): Record<Mode, string> => ({
+  loop: tr("Repeat from the first frame"),
+  pingpong: tr("Play forward, then backward"),
+  once: tr("Play once and hold the last frame"),
+});
+const intensities = ["subtle", "normal", "strong"] as const;
+const intensityLabels = () => ({
+  subtle: tr("Subtle"),
+  normal: tr("Normal"),
+  strong: tr("Strong"),
+});
 
 function saveFile(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -38,15 +102,24 @@ function saveFile(blob: Blob, name: string) {
 }
 
 export function Animation(props: Props) {
-  const [action, choose] = useState<(typeof actions)[number]>("idle");
+  const [action, choose] = useState<Action>("idle");
   const [view, face] = useState(props.initialIndex);
   const [locked, lock] = useState(false);
-  const { source, views } = props;
+  const { source, views, cell } = props;
   const direction = codes[view];
+  const catalog = useQuery({
+    queryKey: ["animation-options"],
+    queryFn: ({ signal }) =>
+      request<Record<Action, Motion>>("animations/options", undefined, false, signal),
+    staleTime: Infinity,
+  });
   const clips = useQuery({
     queryKey: ["clips", source],
     queryFn: () => request<Clip[]>("animations?source=" + source),
   });
+  const hints = motionHints(),
+    labels = actionLabels();
+  const loading = clips.isLoading || catalog.isLoading;
   return (
     <>
       <header className="flex items-center justify-between">
@@ -66,7 +139,9 @@ export function Animation(props: Props) {
           </button>
           <span aria-current="page">{tr("Animation")}</span>
         </div>
-        <small>64 × 96 px</small>
+        <small>
+          {cell[0]} × {cell[1]} px
+        </small>
       </header>
       <main className="anim">
         <aside className="clip-library">
@@ -74,14 +149,15 @@ export function Animation(props: Props) {
           {actions.map((a) => (
             <button
               key={a}
-              data-tip={tr(motionHints[a])}
-              disabled={locked}
+              data-tip={hints[a]}
+              disabled={locked || !catalog.data}
               aria-pressed={a === action}
               onClick={() => choose(a)}
             >
-              {tr(a)}
+              {labels[a]}
               <small>
-                {a === "idle" ? 4 : 8} {tr("frames")}
+                {catalog.data?.[a].frames ?? "…"} {tr("frames")}
+                {catalog.data?.[a].playback === "once" ? " · " + tr("once") : ""}
               </small>
             </button>
           ))}
@@ -105,21 +181,21 @@ export function Animation(props: Props) {
           <button
             data-tip={tr("Download the selected pose as a PNG")}
             disabled={!views[view]}
-            onClick={() =>
-              download(views[view], "sprite-" + direction + ".png")
-            }
+            onClick={() => download(views[view], "sprite-" + direction + ".png")}
           >
             {tr("Download reference")}
           </button>
         </aside>
-        {clips.isLoading && (
+        {loading && (
           <div role="status" className="loading-line">
             <Spinner />
             {tr("Loading clips")}
           </div>
         )}
-        {clips.error && <p role="alert">{clips.error.message}</p>}
-        {clips.data && (
+        {(clips.error || catalog.error) && (
+          <p role="alert">{(clips.error || catalog.error)?.message}</p>
+        )}
+        {clips.data && catalog.data && (
           <Timeline
             key={action + direction + source}
             {...props}
@@ -127,6 +203,7 @@ export function Animation(props: Props) {
             reference={views[view]}
             lock={lock}
             action={action}
+            motion={catalog.data[action]}
             versions={clips.data.filter(
               (c) => c.direction === direction && c.action === action,
             )}
@@ -137,28 +214,44 @@ export function Animation(props: Props) {
   );
 }
 
-function restore(clip: Clip | undefined, count: number) {
+type Draft = { fps: number; order: number[]; mode: Mode; holds: number[] };
+function restore(clip: Clip | undefined, motion: Motion): Draft {
+  const count = motion.frames;
   const order = Array.from({ length: count }, (_, i) => i);
-  if (clip) {
-    try {
-      const draft = JSON.parse(
-        sessionStorage.getItem("clip:" + clip.id) || "null",
-      );
-      if (
-        Number.isInteger(draft?.fps) &&
-        draft.fps >= 1 &&
-        draft.fps <= 30 &&
-        Array.isArray(draft.order) &&
-        draft.order.length === count &&
-        order.every((i) => draft.order.includes(i))
-      ) {
-        return { fps: draft.fps as number, order: draft.order as number[] };
-      }
-    } catch {
-      /* A damaged tab draft cannot invalidate a saved revision. */
-    }
+  const base: Draft = {
+    fps: clip?.fps ?? (count === 4 ? 6 : 10),
+    order,
+    mode: clip?.playback ?? motion.playback,
+    holds: clip?.holds ?? order.map(() => 1),
+  };
+  if (!clip) return base;
+  try {
+    const draft = JSON.parse(sessionStorage.getItem("clip:" + clip.id) || "null");
+    if (
+      Number.isInteger(draft?.fps) &&
+      draft.fps >= 1 &&
+      draft.fps <= 30 &&
+      Array.isArray(draft.order) &&
+      draft.order.length === count &&
+      order.every((i) => draft.order.includes(i)) &&
+      ["loop", "pingpong", "once"].includes(draft.mode) &&
+      Array.isArray(draft.holds) &&
+      draft.holds.length === count &&
+      draft.holds.every((n: unknown) => Number.isInteger(n) && +n! >= 1 && +n! <= 8)
+    )
+      return draft as Draft;
+  } catch {
+    /* A damaged tab draft cannot invalidate a saved revision. */
   }
-  return { fps: clip?.fps ?? (count === 4 ? 6 : 10), order };
+  return base;
+}
+
+/** Playback positions. Ping-pong revisits inner frames on the way back. */
+function sequence(count: number, mode: Mode) {
+  const forward = Array.from({ length: count }, (_, i) => i);
+  return mode === "pingpong" && count > 2
+    ? [...forward, ...forward.slice(1, -1).reverse()]
+    : forward;
 }
 
 function Timeline({
@@ -167,28 +260,38 @@ function Timeline({
   configured,
   tabId,
   action,
+  motion: kind,
   versions,
   reference,
   visible,
+  cell,
   lock,
 }: Props & {
   direction: string;
   reference?: string;
   lock: (b: boolean) => void;
-  action: keyof typeof motionHints;
+  action: Action;
+  motion: Motion;
   versions: Clip[];
 }) {
   const client = useQueryClient();
-  const count = action === "idle" ? 4 : 8;
+  const count = kind.frames;
   const [id, select] = useState(versions[0]?.id);
   const clip = versions.find((v) => v.id === id);
-  const [draft] = useState(() => restore(clip, count));
+  const [draft] = useState(() => restore(clip, kind));
   const [fps, speed] = useState(draft.fps);
-  const [index, seek] = useState(0);
+  const [mode, setMode] = useState<Mode>(draft.mode);
+  const [holds, setHolds] = useState(draft.holds);
+  const [step, setStep] = useState(0);
   const [playing, play] = useState(true);
+  const [onion, setOnion] = useState(false);
   const initial = Array.from({ length: count }, (_, i) => i);
   const [order, arrange] = useState(draft.order);
   const [pending, review] = useState<Blob>();
+  const [style, setStyle] = useState("");
+  const [intensity, setIntensity] = useState<(typeof intensities)[number]>("normal");
+  const [notes, write] = useState("");
+  const [asking, ask] = useState(false);
   const upload = useRef<HTMLInputElement>(null);
   const [preview, show] = useState("");
   useEffect(() => {
@@ -200,6 +303,8 @@ function Timeline({
     show(url);
     return () => URL.revokeObjectURL(url);
   }, [pending]);
+  const path = useMemo(() => sequence(count, mode), [count, mode]);
+  const index = path[step % path.length];
 
   const params = new URLSearchParams({
     source,
@@ -208,6 +313,14 @@ function Timeline({
     fps: String(fps),
   });
   if (clip) params.set("parent", clip.id);
+  const motionQuery = new URLSearchParams({
+    source,
+    direction,
+    action,
+    intensity,
+    notes: notes.trim(),
+  });
+  if (style) motionQuery.set("style", style);
   const sheet = useQuery({
     queryKey: ["clip", id],
     enabled: !!clip,
@@ -218,40 +331,31 @@ function Timeline({
   });
   function open(v: Clip) {
     select(v.id);
-    const saved = restore(v, count);
+    const saved = restore(v, kind);
     speed(saved.fps);
     arrange(saved.order);
-    seek(0);
+    setMode(saved.mode);
+    setHolds(saved.holds);
+    setStep(0);
   }
   const job = useMutation({
-    mutationKey: [
-      "studio",
-      "job",
-      tabId,
-      "animation",
-      source,
-      action,
-      direction,
-    ],
+    mutationKey: ["studio", "job", tabId, "animation", source, action, direction],
     scope: { id: "paid-images" },
     retry: false,
     mutationFn: async (input: Blob | "generate" | "save") => {
       if (input === "save") {
-        const q = new URLSearchParams({ fps: String(fps) });
+        const q = new URLSearchParams({ fps: String(fps), playback: mode });
         order.forEach((i) => q.append("order", String(i)));
+        holds.forEach((n) => q.append("hold", String(n)));
         return request<Clip>("animations/" + id + "/revise?" + q, new Blob());
       }
-      const blob =
-        input === "generate"
-          ? await request<Blob>(
-              "animations/generate?" +
-                new URLSearchParams({ source, direction, action }),
-              new Blob(),
-              true,
-            )
-          : input;
-      if (input === "generate") return blob;
-      return request<Clip>("animations?" + params, blob);
+      if (input === "generate")
+        return request<Blob>(
+          "animations/generate?" + motionQuery,
+          new Blob(),
+          true,
+        );
+      return request<Clip>("animations?" + params, input);
     },
     onSuccess: (result, input) => {
       if (result instanceof Blob) {
@@ -267,18 +371,42 @@ function Timeline({
   useEffect(() => {
     lock(job.isPending || !!pending);
   }, [job.isPending, pending, lock]);
+  const frames = sheet.data?.frames;
+  const last = step % path.length === path.length - 1;
   useEffect(() => {
-    if (!visible || pending || !playing || !sheet.data) return;
-    const timer = setInterval(() => seek((i) => (i + 1) % count), 1000 / fps);
-    return () => clearInterval(timer);
-  }, [visible, pending, playing, fps, count, sheet.data]);
+    if (!visible || pending || !playing || !frames) return;
+    if (mode === "once" && last) {
+      play(false);
+      return;
+    }
+    const timer = setTimeout(
+      () => setStep((s) => (s + 1) % path.length),
+      (holds[index] * 1000) / fps,
+    );
+    return () => clearTimeout(timer);
+  }, [visible, pending, playing, fps, holds, index, mode, last, path, frames]);
+  function seek(position: number) {
+    setStep(position);
+  }
   function move(delta: number) {
-    const next = [...order],
-      to = index + delta;
-    [next[index], next[to]] = [next[to], next[index]];
+    const to = index + delta;
+    const nextOrder = [...order],
+      nextHolds = [...holds];
+    [nextOrder[index], nextOrder[to]] = [nextOrder[to], nextOrder[index]];
+    [nextHolds[index], nextHolds[to]] = [nextHolds[to], nextHolds[index]];
     play(false);
-    arrange(next);
+    arrange(nextOrder);
+    setHolds(nextHolds);
     seek(to);
+  }
+  function reverse() {
+    play(false);
+    arrange([...order].reverse());
+    setHolds([...holds].reverse());
+    seek(0);
+  }
+  function hold(delta: number) {
+    setHolds(holds.map((n, i) => (i === index ? Math.min(8, Math.max(1, n + delta)) : n)));
   }
   const working = job.isPending || sheet.isLoading;
   const generating = job.isPending && job.variables === "generate";
@@ -293,34 +421,46 @@ function Timeline({
         : saving
           ? tr("Saving version")
           : tr("Importing sheet");
-  const frames = sheet.data?.frames;
-  const dirty = clip && (clip.fps !== fps || order.some((v, i) => v !== i));
+  const savedHolds = clip?.holds ?? initial.map(() => 1);
+  const dirty =
+    !!clip &&
+    (clip.fps !== fps ||
+      clip.playback !== mode ||
+      order.some((v, i) => v !== i) ||
+      holds.some((n, i) => n !== savedHolds[i]));
   useEffect(() => {
     if (!clip) return;
     const key = "clip:" + clip.id;
-    if (dirty) sessionStorage.setItem(key, JSON.stringify({ fps, order }));
+    if (dirty) sessionStorage.setItem(key, JSON.stringify({ fps, order, mode, holds }));
     else sessionStorage.removeItem(key);
-  }, [clip, dirty, fps, order]);
+  }, [clip, dirty, fps, order, mode, holds]);
+  const total = path.reduce((sum, p) => sum + holds[p], 0) / fps;
+  const previous = path[(step - 1 + path.length) % path.length];
+  const styles = styleLabels();
+  const modes = modeLabels(),
+    modeTips = modeHints();
+  const base = action + "-" + direction + "-" + id;
   return (
     <fieldset className="clip-work" disabled={working} aria-busy={working}>
       <div className="animStage">
         {working && <Progress label={progress} />}
         {pending ? (
-          <img
-            className="review-sheet"
-            src={preview || undefined}
-            alt={tr("Check every pose")}
-          />
+          <img className="review-sheet" src={preview || undefined} alt={tr("Check every pose")} />
         ) : (
-          <img src={frames?.[order[index]] ?? reference} alt={tr(action)} />
+          <div className="onion">
+            {onion && frames && (
+              <img className="ghost" src={frames[order[previous]]} alt="" aria-hidden />
+            )}
+            <img src={frames?.[order[index]] ?? reference} alt={actionLabels()[action]} />
+          </div>
         )}
       </div>
       <aside className="clip-tools">
         <h2>{tr("Clip settings")}</h2>
         <p>
-          {tr(action)} · {direction} · {count} {tr("frames")}
+          {actionLabels()[action]} · {direction} · {count} {tr("frames")}
         </p>
-        <p>{tr(motionHints[action])}</p>
+        <p>{motionHints()[action]}</p>
         {pending ? (
           <>
             <p>{tr("Check every pose")}</p>
@@ -344,79 +484,121 @@ function Timeline({
               >
                 {tr("Reject sheet")}
               </button>
-              <button
-                onClick={() => saveFile(pending, action + "-original.png")}
-              >
+              <button onClick={() => saveFile(pending, action + "-original.png")}>
                 {tr("Download original")}
               </button>
             </div>
           </>
         ) : (
           <>
-            <p>
-              {tr(
-                "Transparent PNG · {{columns}} columns × 2 rows. Each import saves a version.",
-                { columns: count / 2 },
-              )}
-            </p>
-            <div className="animRow">
-              <button
-                aria-busy={importing}
-                className="soft"
-                data-tip={tr("Choose a PNG sheet to save a new clip")}
-                onClick={() => upload.current?.click()}
-              >
-                {importing && <Spinner />}
-                {importing ? progress : tr("Import PNG")}
-              </button>
-              <input
-                ref={upload}
-                hidden
-                type="file"
-                accept="image/png"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) job.mutate(file);
-                }}
-              />
-              <button
-                className="blue"
-                disabled={!configured || working}
-                aria-busy={generating}
-                onClick={() => {
-                  if (
-                    confirm(
-                      tr(
-                        "Send this view and motion instructions to the configured image service for one paid request?",
-                      ),
-                    )
-                  )
-                    job.mutate("generate");
-                }}
-              >
-                {generating && <Spinner />}
-                {generating ? progress : tr("Generate animation")}
-              </button>
-              {!configured && (
-                <small role="status">
-                  {tr("Configure an image API key in .env and restart Studio.")}
-                </small>
-              )}
+            <h3>{tr("Motion style")}</h3>
+            <select
+              aria-label={tr("Motion style")}
+              value={style}
+              onChange={(e) => setStyle(e.target.value)}
+            >
+              <option value="">{tr("Default")}</option>
+              {kind.styles.map((s) => (
+                <option key={s} value={s}>
+                  {styles[s] ?? s}
+                </option>
+              ))}
+            </select>
+            <h3>{tr("Intensity")}</h3>
+            <div className="segment" role="group" aria-label={tr("Intensity")}>
+              {intensities.map((n) => (
+                <button key={n} aria-pressed={intensity === n} onClick={() => setIntensity(n)}>
+                  {intensity === n && (
+                    <motion.span layoutId={"intensity" + tabId} className="selected" />
+                  )}
+                  <span className="relative">{intensityLabels()[n]}</span>
+                </button>
+              ))}
             </div>
+            <label className="block mt-3">
+              {tr("Motion notes")} <span className="muted">{tr("· optional")}</span>
+              <textarea
+                rows={2}
+                maxLength={300}
+                value={notes}
+                placeholder={tr("Example: keep the sword raised")}
+                onChange={(e) => write(e.target.value)}
+              />
+            </label>
+            <small>{tr("Notes never change the facing, frame count or layout.")}</small>
+            <Instructions
+              path={"animations/prompt?" + motionQuery}
+              enabled={notes.length <= 300}
+            />
+            <AnimatePresence mode="wait" initial={false}>
+              {asking ? (
+                <Confirm
+                  key="confirm"
+                  text={tr(
+                    "Send this view and motion instructions to the configured image service for one paid request?",
+                  )}
+                  label={tr("Confirm and generate")}
+                  onCancel={() => ask(false)}
+                  onConfirm={() => {
+                    ask(false);
+                    job.mutate("generate");
+                  }}
+                />
+              ) : (
+                <div key="go" className="animRow">
+                  <button
+                    className="blue"
+                    disabled={!configured || working}
+                    aria-busy={generating}
+                    onClick={() => ask(true)}
+                  >
+                    {generating ? <Spinner /> : <Sparkles />}
+                    {generating ? progress : tr("Generate animation")}
+                  </button>
+                  {!configured && (
+                    <small role="status">
+                      {tr("Configure an image API key in .env and restart Studio.")}
+                    </small>
+                  )}
+                  <button
+                    aria-busy={importing}
+                    className="soft"
+                    data-tip={tr("Choose a PNG sheet to save a new clip")}
+                    onClick={() => upload.current?.click()}
+                  >
+                    {importing && <Spinner />}
+                    {importing ? progress : tr("Import PNG")}
+                  </button>
+                  <input
+                    ref={upload}
+                    hidden
+                    type="file"
+                    accept="image/png"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) job.mutate(file);
+                    }}
+                  />
+                </div>
+              )}
+            </AnimatePresence>
+            <small>
+              {tr("Transparent PNG · {{columns}} columns × 2 rows. Each import saves a version.", {
+                columns: count / 2,
+              })}
+            </small>
           </>
         )}
-
         {(job.error || sheet.error) && (
           <p role="alert">{(job.error || sheet.error)?.message}</p>
         )}
         {!pending && !!versions.length && (
           <select
             aria-label={tr("Animation version")}
+            className="mt-3"
             value={id ?? ""}
-            onChange={(e) =>
-              open(versions.find((v) => v.id === e.target.value)!)
-            }
+            onChange={(e) => open(versions.find((v) => v.id === e.target.value)!)}
           >
             {!clip && (
               <option value="" disabled>
@@ -425,7 +607,7 @@ function Timeline({
             )}
             {versions.map((v, i) => (
               <option key={v.id} value={v.id}>
-                v{versions.length - i} · {v.id.slice(0, 6)} · {v.fps} fps{" "}
+                v{versions.length - i} · {v.id.slice(0, 6)} · {v.fps} fps · {modes[v.playback]}{" "}
                 {v.parent ? "← " + v.parent.slice(0, 6) : ""}
               </option>
             ))}
@@ -438,47 +620,119 @@ function Timeline({
         )}
         {clip && frames && !pending && (
           <>
-            <div className="animRow">
+            <div className="animRow frames">
               {order.map((n, i) => (
                 <button
                   key={n}
                   aria-pressed={index === i}
+                  aria-label={tr("Frame {{n}} · hold {{hold}}", { n: i + 1, hold: holds[i] })}
                   onClick={() => {
                     play(false);
                     seek(i);
                   }}
                 >
-                  <img src={frames[n]} alt={tr("Frame") + " " + (i + 1)} />
+                  <img src={frames[n]} alt="" />
+                  {holds[i] > 1 && <span className="hold">×{holds[i]}</span>}
                 </button>
               ))}
             </div>
             <div className="animRow">
-              <button className="soft" onClick={() => play(!playing)}>
-                {playing ? tr("Pause") : tr("Play")}
+              <button
+                className="soft"
+                aria-label={playing ? tr("Pause") : tr("Play")}
+                onClick={() => {
+                  if (!playing && mode === "once" && last) seek(0);
+                  play(!playing);
+                }}
+              >
+                {playing ? <Pause /> : <Play />}
+              </button>
+              <button
+                aria-label={tr("Restart")}
+                onClick={() => {
+                  seek(0);
+                  play(true);
+                }}
+              >
+                <RotateCcw />
               </button>
               <button
                 aria-label={tr("Move frame earlier")}
                 disabled={!index}
                 onClick={() => move(-1)}
               >
-                ←
+                <ArrowLeft />
               </button>
               <button
                 aria-label={tr("Move frame later")}
                 disabled={index === count - 1}
                 onClick={() => move(1)}
               >
-                →
+                <ArrowRight />
               </button>
-              <input
-                aria-label={tr("Playback speed")}
-                type="range"
-                min="1"
-                max="30"
-                value={fps}
-                onChange={(e) => speed(+e.target.value)}
-              />
-              {fps} fps
+              <button aria-label={tr("Reverse frame order")} onClick={reverse}>
+                <ArrowLeftRight />
+              </button>
+              <button
+                aria-label={tr("Onion skin: show the previous frame")}
+                aria-pressed={onion}
+                onClick={() => setOnion(!onion)}
+              >
+                <Ghost />
+              </button>
+              <label className="speed">
+                <input
+                  aria-label={tr("Playback speed")}
+                  type="range"
+                  min="1"
+                  max="30"
+                  value={fps}
+                  onChange={(e) => speed(+e.target.value)}
+                />
+                {fps} fps
+              </label>
+            </div>
+            <div className="animRow playback">
+              <div className="segment" role="group" aria-label={tr("Playback")}>
+                {(["loop", "pingpong", "once"] as const).map((m) => (
+                  <button
+                    key={m}
+                    aria-pressed={mode === m}
+                    data-tip={modeTips[m]}
+                    onClick={() => {
+                      setMode(m);
+                      seek(0);
+                      play(true);
+                    }}
+                  >
+                    {mode === m && <motion.span layoutId={"mode" + tabId} className="selected" />}
+                    <span className="relative">{modes[m]}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="hold-control" role="group" aria-label={tr("Frame hold")}>
+                <span>{tr("Hold frame {{n}}", { n: index + 1 })}</span>
+                <button
+                  aria-label={tr("Shorter hold")}
+                  disabled={holds[index] <= 1}
+                  onClick={() => hold(-1)}
+                >
+                  <Minus />
+                </button>
+                <output>×{holds[index]}</output>
+                <button
+                  aria-label={tr("Longer hold")}
+                  disabled={holds[index] >= 8}
+                  onClick={() => hold(1)}
+                >
+                  <Plus />
+                </button>
+                <small>{Math.round((holds[index] * 1000) / fps)} ms</small>
+              </div>
+              <small>
+                {tr("Length {{seconds}} s", { seconds: total.toFixed(2) })}
+                {mode !== "once" ? " · " + tr("repeats") : ""}
+              </small>
             </div>
             <div className="animRow">
               <button
@@ -492,34 +746,41 @@ function Timeline({
               </button>
               <button
                 className="soft"
-                disabled={!!dirty}
-                onClick={() => {
-                  const base = action + "-" + direction + "-" + id;
-                  saveFile(sheet.data!.blob, base + ".png");
-                }}
+                disabled={dirty}
+                data-tip={tr("Download the frame strip")}
+                onClick={() => saveFile(sheet.data!.blob, base + ".png")}
               >
                 PNG
               </button>
               <button
                 className="soft"
-                disabled={!!dirty}
+                disabled={dirty}
+                data-tip={tr("Download frame rectangles, durations and playback")}
                 onClick={() => {
-                  const base = action + "-" + direction + "-" + id;
+                  const [w, h] = cell;
                   const meta = {
-                    ...clip,
-                    image: base + ".png",
-                    loop: true,
                     frames: initial.map((i) => ({
-                      x: i * 64,
-                      y: 0,
-                      w: 64,
-                      h: 96,
+                      filename: base + " " + i,
+                      frame: { x: i * w, y: 0, w, h },
+                      duration: Math.round((savedHolds[i] * 1000) / clip.fps),
                     })),
+                    meta: {
+                      image: base + ".png",
+                      size: { w: w * count, h },
+                      frameTags: [
+                        {
+                          name: action + "-" + direction,
+                          from: 0,
+                          to: count - 1,
+                          direction: clip.playback === "pingpong" ? "pingpong" : "forward",
+                          ...(clip.playback === "once" ? { repeat: "1" } : {}),
+                        },
+                      ],
+                      clip,
+                    },
                   };
                   saveFile(
-                    new Blob([JSON.stringify(meta, null, 2)], {
-                      type: "application/json",
-                    }),
+                    new Blob([JSON.stringify(meta, null, 2)], { type: "application/json" }),
                     base + ".json",
                   );
                 }}
@@ -534,6 +795,9 @@ function Timeline({
                   onClick={() => {
                     speed(clip.fps);
                     arrange(initial);
+                    setMode(clip.playback);
+                    setHolds(savedHolds);
+                    seek(0);
                   }}
                 >
                   {tr("Discard")}

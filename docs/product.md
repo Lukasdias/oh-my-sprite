@@ -8,7 +8,7 @@ The example suggests a white-haired character with amber goggles, an orange cape
 
 ## Character studio
 
-Create one front-facing master by default. Require approval before optional eight-view generation. Keep the approved front unchanged, allow individual non-front redraws and export a strip of eight frames. The local demo uses pre-generated artwork. See [the current workflow](../README.md) for server-side image provider configuration.
+Create one front-facing master by default. Require approval before optional eight-view generation. Keep the approved front unchanged, allow individual non-front redraws and export a strip of eight frames. Edit pixels by hand, or request an AI effect or higher pixel density, and accept the result as a new version. The local demo uses pre-generated artwork. See [the current workflow](../README.md) for server-side image provider configuration.
 
 ## Acceptance cases
 
@@ -30,6 +30,15 @@ Create one front-facing master by default. Require approval before optional eigh
 | LANG-01 | English and Brazilian Portuguese Studio catalogs cover literal translation calls and motion names, with matching interpolation fields. |
 | ANIM-02 | Reordering and timing create a linked revision. Invalid imports, foreign parents and duplicate indices create none. |
 | ANIM-03 | Generation requires confirmation and passes the selected sprite to a fake image provider. |
+| EDIT-01 | A pixel edit saves a new version linked to its parent, which stays unchanged. Partial alpha, colors over budget, a changed size, an empty or corrupt image and an unknown parent create none. |
+| EDIT-02 | A turntable accepts edits to non-front views and rejects any change to the approved front or the strip size. |
+| EDIT-03 | Enhancement requires confirmation and sends the nearest-enlarged sprite with locked pose instructions. It returns an unsaved candidate at the target density with at most 32 colors and hard alpha. Invalid effects, sizes and empty requests make no request. |
+| EDIT-04 | With no key for the configured provider, enhancement fails with a key diagnostic and sends no provider request. |
+| EDIT-05 | Turntable generation from an edited front sends the edited pixels, not the older drawing. |
+| DENS-01 | A 128×192 front produces 128×192 clips, a 1024×192 turntable and redraws at the same density. |
+| ANIM-05 | Jump, attack and hurt join idle, walk and run. Style, intensity and notes add instructions without changing the per-cell facing rows. Unknown styles, unknown intensities and oversized notes are rejected. |
+| ANIM-06 | Playback mode and per-frame holds persist on imports and revisions. Invalid modes or holds create no clip. |
+| ANIM-07 | A workspace created before playback settings opens with its clips as loops. |
 | REV-01 | Approved redraws reference the original, which remains readable beyond the default history limit. |
 | LOCAL-01 | Block outbound networking and complete import through PNG export. A corrupt image, blank sprite and out-of-project path each fail without creating a version. |
 

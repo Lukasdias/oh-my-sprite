@@ -29,7 +29,7 @@ class Turn(unittest.TestCase):
         sheet = Image.new("RGBA",(80,48))
         for i in range(8):
             sheet.paste(self.front,(20*(i%4),24*(i//4)))
-        with self.assertRaisesRegex(ValueError, "idênticas"):
+        with self.assertRaisesRegex(ValueError, "identical"):
             turn.assemble(self.master,encode(sheet))
         sheet.paste("black",(65,30,72,34))
         first = turn.assemble(self.master,encode(sheet))

@@ -33,6 +33,13 @@ def db():
         );
         CREATE INDEX IF NOT EXISTS clip_source ON clips(source);
     """)
+    # Workspaces created before playback settings keep their clips as loops.
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(clips)")}
+    with connection:
+        if "playback" not in columns:
+            connection.execute("ALTER TABLE clips ADD COLUMN playback TEXT NOT NULL DEFAULT 'loop'")
+        if "holds" not in columns:
+            connection.execute("ALTER TABLE clips ADD COLUMN holds TEXT")
     return connection
 
 

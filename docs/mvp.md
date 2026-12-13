@@ -65,18 +65,47 @@ POST /v1/turn/save accepts an optional parent version ID for a redraw. Sheet rep
 use previous. Each returns a new sprite ID and parent_id when linked.
 
 - GET /v1/animations?source=ID returns clip metadata newest first for that exact sprite version.
-- GET /v1/animations/prompt takes action (idle, walk or run) and direction (turntable code).
-  Each cell repeats the selected camera view. Idle has four poses. Walking and running
-  have eight poses, with airborne phases on run frames 4 and 8.
-- POST /v1/animations/generate also takes source and requires X-OMS-Paid set to confirmed.
+- GET /v1/animations/options lists each action with its frame count, default playback and
+  motion styles. Idle and hurt have four poses. Walk, run, jump and attack have eight.
+- GET /v1/animations/prompt takes action (idle, walk, run, jump, attack or hurt) and direction
+  (turntable code), plus optional style, intensity (subtle, normal or strong) and notes (up to
+  300 characters). Each cell repeats the selected camera view. Running has airborne phases on
+  frames 4 and 8. Options add lines but never change the per-cell facing rows.
+- POST /v1/animations/generate takes the same parameters plus source and requires X-OMS-Paid set to confirmed.
   It returns a candidate PNG. The editor shows both rows for visual review. Accepting
   imports it, rejecting it creates no clip. Direction is reviewed by the artist.
   Rejection does not reverse a provider charge. Manual PNG imports save immediately.
-- POST /v1/animations takes raw PNG bytes, source, action, direction, fps (1-30) and optional
-  parent clip ID. A single sprite uses S. Other directions require a saved turntable.
-  Returns id, source, parent, action, direction, fps and created (UTC).
+- POST /v1/animations takes raw PNG bytes, source, action, direction, fps (1-30), optional
+  parent clip ID, playback (loop, pingpong or once) and one repeated hold (1-8) per frame.
+  A single sprite uses S. Other directions require a saved turntable. Frames use the source
+  cell size. Returns id, source, parent, action, direction, fps, playback, holds and created
+  (UTC). Holds is null when every frame lasts one tick. Jump, attack and hurt default to once.
 - GET /v1/animations/{id} returns the immutable PNG strip.
-- POST /v1/animations/{id}/revise takes fps and repeated order parameters containing
-  a zero-based permutation. It creates a child clip. A prior revision can have multiple children.
+- POST /v1/animations/{id}/revise takes fps, repeated order parameters containing
+  a zero-based permutation, and optional playback and holds. Holds follow the new order.
+  It creates a child clip. A prior revision can have multiple children.
 
 Animation controls are browser-only. MCP retains its original tool set.
+
+## Sprite editing API
+
+Sprites use 2:3 cells at 64×96, 96×144 or 128×192. Turntables hold eight cells of the
+front's size, and clips use the cell of their source.
+
+- GET /v1/sprites/effects lists effect names and supported sizes.
+- GET /v1/sprites/{id}/prompt takes effect, size (for example 128x192) and notes (up to 300
+  characters). It returns the exact enhancement instructions.
+- POST /v1/sprites/{id}/enhance takes the same parameters and requires X-OMS-Paid set to
+  confirmed. It sends the sprite, enlarged with nearest-neighbour scaling, to the configured
+  service and returns an unsaved candidate PNG. The candidate is cropped, fitted to the target
+  grid and reduced to 32 colors. Density can only increase. Choose an effect, a larger size or
+  notes. Turntables are rejected.
+- POST /v1/sprites/{id}/revise takes raw PNG bytes and kind (pixels, effect or density), plus
+  effect for provenance. It saves a new version linked by parent_id. The asset, name,
+  master_id and concept_id are kept, so an edited front stays a front. Pixels must be fully
+  opaque or transparent and stay within the parent's color budget. A single sprite may move to
+  another supported density. A turntable keeps its size, and its front cell must not change.
+
+POST /v1/turn/generate sends an edited front's pixels instead of the earlier drawing. A redraw
+saved with a parent keeps the parent's density. Older workspaces gain the playback columns
+when opened. Existing clips become loops.

@@ -9,7 +9,7 @@ from PIL import Image, ImageOps
 def convert(data: bytes, *, width=64, height=96, colors=32, alpha_cutoff=128, crop=None):
     """Return a PNG and provenance for a single PNG or JPEG input."""
     for name, value, minimum, maximum in (
-        ("width", width, 1, 512), ("height", height, 1, 512),
+        ("width", width, 1, 1024), ("height", height, 1, 512),
         ("colors", colors, 2, 256), ("alpha_cutoff", alpha_cutoff, 1, 255),
     ):
         if type(value) is not int or not minimum <= value <= maximum:

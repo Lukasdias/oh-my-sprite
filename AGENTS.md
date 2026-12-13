@@ -8,16 +8,17 @@ Read [the current contract](docs/mvp.md), [product criteria](docs/product.md), [
 - For frontend development, run `docker compose up --build --watch studio`. Save drafts before rebuilding. Docker ignores the Rive source folder. Re-export the scene to update the app.
 - In `apps/studio`, run `npm ci`, `npm run check`, and `npm run build`. FastAPI serves `dist/client/_shell.html` and `/assets`.
 - At the repository root, use a virtual environment with `python -m pip install -r requirements.txt`. Run `python -m unittest discover -s tests` and `python scripts/check.py`. For a native launch, build the frontend first, then run `python -m apps.api`. Use the loopback URL it prints.
+- Optional browser checks: `python -m tests.turn_smoke` and `python -m tests.edit_smoke` (Playwright and Chrome, synthetic art, paid routes intercepted).
 - Test browser changes with a temporary `OMS_DATA` directory and synthetic art. Intercept paid requests. Check loading, errors, keyboard controls, both languages, and reduced motion where relevant.
 
 ## Project map
 
 - `apps/api.py` serves FastAPI. Keep Docker bound to 127.0.0.1. There is no login. Preserve host and origin checks and the explicit confirmation header on generation requests.
-- `apps/turn_api.py` and `packages/turn.py` handle the approved front and eight directions. `apps/animation_api.py` and `packages/animation.py` handle clips. `packages/studio.py` stores originals, versions and clips in one local SQLite workspace.
-- `apps/studio/src/Studio.tsx` and `Animation.tsx` are alternate editor views. Preserve tab state in `Workspace.tsx`. Keep client types and queries aligned with routes. Put UI copy in both `en.json` and `pt.json`. Label icon buttons for the shared tooltip component. Show pending states and prevent duplicate actions.
+- `apps/turn_api.py` and `packages/turn.py` handle the approved front and eight directions. `apps/sprite_api.py` and `packages/edit.py` handle pixel revisions, AI effects and pixel density. `apps/animation_api.py` and `packages/animation.py` handle clips, motion options and playback. `packages/studio.py` stores originals, versions and clips in one local SQLite workspace and adds missing clip columns on open.
+- `apps/studio/src/Studio.tsx` and `Animation.tsx` are alternate editor views. `Edit.tsx` holds the pixel editor, the AI enhance panel and candidate review. Unsaved pixel edits stay mounted while another tab is shown. Preserve tab state in `Workspace.tsx`. Keep client types and queries aligned with routes. Put UI copy in both `en.json` and `pt.json`. Label icon buttons for the shared tooltip component. Show pending states and prevent duplicate actions.
 - `apps/mcp_server.py` uses stdio and shares local storage. Keep logs off stdout. The browser owns animation editing.
 - Configure image generation on the server with `OMS_IMAGE_PROVIDER` and the matching key from [the example environment](.env.example). Keep keys out of client bundles and logs. Never silently retry, switch services, or charge for a test.
-- A single sprite uses S. Turntable order is S, SE, E, NE, N, NW, W, SW. Keep one facing throughout each clip. Preserve the approved front, shared palette, and frame offsets. Generated clips require review before saving. Save revisions as new records.
+- Sprite cells are 64×96, 96×144 or 128×192. Turntables and clips use the source cell size. A single sprite uses S. Turntable order is S, SE, E, NE, N, NW, W, SW. Keep one facing throughout each clip. Preserve the approved front, shared palette, and frame offsets. Generated clips and AI enhancements require review before saving. Save revisions as new records. Keep edited sprites within 32 colors with hard alpha.
 - For branding, read `apps/studio/brand/AGENTS.md`. Run `rive . --verify` and `rive inspect . --summary` there. Check the splash and `--data=header=true` separately. Publish locally with `rive . --publish` and copy `build/brand.riv` to `../src/ember.riv`. Verify the exported file in a browser. The full Canvas runtime renders the opening sequence.
 
 ## Evidence and safety

@@ -4,6 +4,17 @@ import { BrandedStudio, Logo } from "./Splash";
 import { Workspace, useJobs, Progress, type EditorProps } from "./Workspace";
 import { Animation } from "./Animation";
 import { Process } from "./Process";
+import {
+  PixelEditor,
+  Enhance,
+  Review,
+  compose,
+  doubled,
+  effectLabels,
+  wheelZoom,
+  pretty,
+  type Effect,
+} from "./Edit";
 import { useWorkflow, saveDrawing, type Step } from "./workflow";
 import { imageQuery, frameQuery, historyQuery, optionsQuery } from "./queries";
 import {
@@ -39,6 +50,7 @@ import {
   PanelRight,
   ImagePlus,
   RefreshCw,
+  Brush,
 } from "lucide-react";
 import {
   angles,
@@ -48,6 +60,8 @@ import {
   download,
   isSheet,
   title,
+  cell,
+  animatable,
   type Version,
 } from "./api";
 
@@ -157,6 +171,14 @@ export default function Studio() {
 }
 function Editor({ tab, visible, add, browse, report }: EditorProps) {
   const [animating, animate] = useState(false);
+  // Pixel editing and AI candidates replace the stage until saved or dismissed.
+  const [tool, setTool] = useState<"" | "pixels">("");
+  const [proposal, setProposal] = useState<{
+    blob: Blob;
+    kind: "effect" | "density";
+    effect: Effect;
+    size: string;
+  }>();
   const [spin, setSpin] = useState(false);
   const [modal, M] = useState(""),
     [notice, N] = useState(""),
@@ -208,8 +230,8 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     draftUrl = useUrl(drawing),
     stripUrl = useUrl(img.data);
   const frame = frames.data?.frames[index];
-  const width = sheet ? 64 : version?.width || 64,
-    height = version?.height || 96;
+  const [width, height] = version ? cell(version) : [64, 96];
+  const editing = !!tool || !!proposal;
   const fit = Math.min((area[0] - 68) / width, (area[1] - 56) / height);
   const scale =
     zoom || (fit < 1 ? Math.max(0.1, fit) : Math.min(8, Math.floor(fit)));
@@ -233,6 +255,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
   const opening =
     local.isPending && local.variables?.label === tr("Opening example");
   const busy = !!status || loading;
+  const saving = local.isPending && local.variables?.label === tr("Saving version");
   const progress = status || tr("Loading image");
   const stateLabel = notice
     ? tr("Check")
@@ -281,6 +304,8 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
   }
   function open(v: Version) {
     resetView();
+    setTool("");
+    setProposal(undefined);
     setSpin(false);
     write("");
     send({ type: "open", version: v });
@@ -386,19 +411,88 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
       send({ type: "demo", source: c, drawing: m, front: a, sheet: v });
     }, tr("Opening example"));
   }
+  function savePixels(png: Blob) {
+    if (!version) return;
+    const at = index,
+      parent = version,
+      strip = img.data;
+    run(async () => {
+      const body = sheet && strip ? await compose(strip, png, at, width) : png;
+      const v = await request<Version>(
+        "sprites/" + parent.id + "/revise?kind=pixels",
+        body,
+      );
+      open(v);
+      if (sheet) I(at);
+    }, tr("Saving version"));
+  }
+  function enhance(effect: Effect, size: string, notes: string) {
+    if (!version) return;
+    const id = version.id;
+    run(
+      async () => {
+        const blob = await request<Blob>(
+          "sprites/" + id + "/enhance?" + new URLSearchParams({ effect, size, notes }),
+          new Blob([]),
+          true,
+        );
+        setProposal({
+          blob,
+          effect,
+          size,
+          kind: effect === "none" ? "density" : "effect",
+        });
+      },
+      effect === "none" ? tr("Increasing pixel density") : tr("Applying effect"),
+      true,
+    );
+  }
+  function double() {
+    if (!frame) return;
+    run(async () => {
+      setProposal({
+        blob: await doubled(frame),
+        effect: "none",
+        size: "128x192",
+        kind: "density",
+      });
+    }, tr("Doubling pixels"));
+  }
+  function accept() {
+    if (!version || !proposal) return;
+    const { blob, kind, effect } = proposal,
+      id = version.id;
+    run(async () => {
+      const v = await request<Version>(
+        "sprites/" + id + "/revise?" + new URLSearchParams({ kind, effect }),
+        blob,
+      );
+      open(v);
+    }, tr("Saving version"));
+  }
   useEffect(() => {
     if (!visible) {
       go(false);
       return;
     }
   }, [visible]);
+  const zoomRef = useRef(scale);
+  zoomRef.current = scale;
   const observeStage = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
     const obs = new ResizeObserver(([e]) =>
       resize([e.contentRect.width, e.contentRect.height]),
     );
     obs.observe(el);
-    return () => obs.disconnect();
+    // Same steps as the zoom buttons in the status bar.
+    const off = wheelZoom(el, (d) => {
+      const z = zoomRef.current;
+      Z(d > 0 ? Math.min(16, Math.floor(z) + 1) : Math.max(1, Math.ceil(z) - 1));
+    });
+    return () => {
+      obs.disconnect();
+      off();
+    };
   }, []);
   useEffect(() => {
     if (!play || !active) return;
@@ -414,7 +508,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     }
   }, [versions.data]);
   useEffect(() => {
-    if (animating || !visible || !active || busy || modal) return;
+    if (animating || !visible || !active || busy || modal || editing) return;
     const key = (e: KeyboardEvent) => {
       if ((e.target as Element).closest("input,textarea,button")) return;
       if (e.key === "ArrowRight") select(index + 1);
@@ -426,8 +520,9 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [index, active, busy, modal, visible, animating]);
-  if (!visible && !animating) return null;
+  }, [index, active, busy, modal, visible, animating, editing]);
+  // Keep unsaved pixel edits mounted while another tab is shown.
+  if (!visible && !animating && !tool) return null;
   const error =
     notice ||
     [loadError, options.error, versions.error, frames.error, img.error].find(
@@ -512,6 +607,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
           configured={configured}
           tabId={tab.id}
           visible={visible}
+          cell={[width, height]}
           close={() => animate(false)}
         />
       </div>
@@ -519,10 +615,11 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
   return (
     <div
       className="studio"
+      style={{ display: visible ? undefined : "none" }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        if (!modal && e.dataTransfer.files[0]) {
+        if (!modal && !editing && e.dataTransfer.files[0]) {
           const b = e.dataTransfer.files[0];
           concept(b);
         }
@@ -586,12 +683,11 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
           >
             <PanelRight />
           </Btn>
-          {version &&
-            (sheet || (version.width === 64 && version.height === 96)) && (
+          {version && animatable(version) && (
               <Btn
                 className="soft"
                 data-tip={tr("Open the animation editor for this view")}
-                disabled={busy || !frame}
+                disabled={busy || !frame || editing}
                 onClick={() => {
                   go(false);
                   animate(true);
@@ -602,7 +698,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
             )}
           <Btn
             className={frame ? "blue" : "soft"}
-            disabled={!frame || busy}
+            disabled={!frame || busy || editing}
             onClick={() => {
               go(false);
               M("export");
@@ -737,6 +833,42 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
               ))}
             </div>
           </div>
+          {tool === "pixels" && frame && version ? (
+            <PixelEditor
+              key={version.id + ":" + index}
+              src={frame}
+              width={width}
+              height={height}
+              limit={version.colors ?? 32}
+              label={sheet ? angles()[index] : title(version)}
+              saving={saving}
+              visible={visible}
+              onSave={savePixels}
+              onCancel={() => setTool("")}
+            />
+          ) : proposal && frame ? (
+            <Review
+              before={frame}
+              after={proposal.blob}
+              busy={busy}
+              saving={saving}
+              title={
+                proposal.kind === "effect"
+                  ? tr("Review the effect: {{effect}}", {
+                      effect: effectLabels()[proposal.effect],
+                    }) +
+                    (proposal.size !== width + "x" + height
+                      ? " · " + pretty(proposal.size)
+                      : "")
+                  : tr("Review the new pixel density: {{size}}", {
+                      size: pretty(proposal.size),
+                    })
+              }
+              onAccept={accept}
+              onReject={() => setProposal(undefined)}
+            />
+          ) : (
+          <>
           <div
             className={clsx("stage", ["checks", "paper", "night"][bg])}
             ref={observeStage}
@@ -964,6 +1096,8 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
               </div>
             </section>
           )}
+          </>
+          )}
         </main>
         <AnimatePresence initial={false}>
           {right && (
@@ -986,7 +1120,7 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
                 </div>
                 <p>
                   {active
-                    ? tr("8 views of 64 × 96 px")
+                    ? tr("8 views of {{size}} px", { size: width + " × " + height })
                     : completed
                       ? width + " × " + height + tr("px · PNG")
                       : reviewing
@@ -1042,6 +1176,44 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
                   </p>
                 )}
 
+                {version && (completed || active) && !tool && (
+                  <div className="mt-6 edit-tools">
+                    <div className="groupTitle">{tr("Edit sprite")}</div>
+                    <Btn
+                      className="soft w-full"
+                      disabled={busy || !frame || !!proposal || (sheet && index === 0)}
+                      data-tip={tr("Draw, erase and fill pixels. Saves a new version.")}
+                      onClick={() => {
+                        go(false);
+                        setTool("pixels");
+                        if (innerWidth < 960) R(false);
+                      }}
+                    >
+                      <Brush />
+                      {sheet ? tr("Edit this view") : tr("Pixel editor")}
+                    </Btn>
+                    {sheet && index === 0 && (
+                      <small className="block mt-2">
+                        {tr(
+                          "The approved front is locked in the turn. Open the front sprite to edit it.",
+                        )}
+                      </small>
+                    )}
+                    {!sheet && animatable(version) && (
+                      <Enhance
+                        id={version.id}
+                        width={width}
+                        height={height}
+                        configured={configured}
+                        busy={busy || !!proposal}
+                        generating={remote.isPending}
+                        progress={progress}
+                        onGenerate={enhance}
+                        onDouble={double}
+                      />
+                    )}
+                  </div>
+                )}
                 {frames.data && (
                   <div className="mt-6">
                     <div className="groupTitle">{tr("Colors")}</div>
@@ -1208,7 +1380,9 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
                       M("");
                     }}
                   >
-                    {tr("8 views · 512 × 96")}
+                    {tr("8 views · {{size}}", {
+                      size: version!.width + " × " + version!.height,
+                    })}
                   </Btn>
                 )}
               </div>

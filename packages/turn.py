@@ -12,6 +12,8 @@ from . import studio
 
 DIRECTIONS = ("S", "SE", "E", "NE", "N", "NW", "W", "SW")
 SIZE = (64, 96)
+# Pixel densities share the 2:3 cell. Turntables and clips use the source cell size.
+SIZES = ((64, 96), (96, 144), (128, 192))
 
 
 def prompt(view, notes=""):
@@ -164,13 +166,21 @@ def master(data, *, concept=None, parent_id=None):
             original.load()
     frame = decode(data)
     x,y,r,b = bounds(frame)
-    return studio.render(data, name="Approved master", concept=concept, parent_id=parent_id, crop=[x,y,r-x,b-y])
+    # A redraw keeps the pixel density of the front it replaces.
+    width, height = SIZE
+    if parent_id:
+        old = studio.history(parent_id)[0]
+        if (old["width"], old["height"]) in SIZES:
+            width, height = old["width"], old["height"]
+    return studio.render(data, name="Approved master", concept=concept, parent_id=parent_id,
+                         crop=[x,y,r-x,b-y], width=width, height=height)
 
 
 def assemble(version, data, view="sheet", previous=None):
     front = decode(studio.read(version))
-    if front.size != SIZE:
-        raise ValueError("Expected a 64 by 96 master")
+    if front.size not in SIZES:
+        raise ValueError("Expected a 64x96, 96x144 or 128x192 master")
+    cw, ch = front.size
     if not front.getbbox():
         raise ValueError("Master has no visible pixels")
     source = decode(data)
@@ -187,27 +197,27 @@ def assemble(version, data, view="sheet", previous=None):
         if view not in DIRECTIONS[1:] or not previous:
             raise ValueError("Choose a non-front direction on an existing sheet")
         old = decode(studio.read(previous))
-        if old.size != (512,96) or old.crop((0,0,64,96)).tobytes()!=front.tobytes():
+        if old.size != (8*cw,ch) or old.crop((0,0,cw,ch)).tobytes()!=front.tobytes():
             raise ValueError("Sheet does not match this master")
-        frames.extend(old.crop((i*64,0,i*64+64,96)) for i in range(1,8))
+        frames.extend(old.crop((i*cw,0,i*cw+cw,ch)) for i in range(1,8))
         frames[DIRECTIONS.index(view)] = source
     # Preserve the approved front exactly. Match the other frames to its visible colors.
     palette = sorted({p[:3] for p in front.get_flattened_data() if p[3]})
     if len(palette)>32:
         raise ValueError("Expected at most 32 master colors")
     cache = {}
-    atlas = Image.new("RGBA",(512,96))
+    atlas = Image.new("RGBA",(8*cw,ch))
     atlas.paste(front,(0,0))
     warnings = []
     for i,frame in enumerate(frames[1:],1):
         if view != "sheet" and DIRECTIONS[i]!=view:
-            atlas.paste(frame,(i*64,0))
+            atlas.paste(frame,(i*cw,0))
             continue
         box = bounds(frame)
         if min(box[:2])==0 or box[2]==frame.width or box[3]==frame.height:
             warnings.append(DIRECTIONS[i]+" touches a cell edge")
         trim = frame.crop(box)
-        scale = min(64/trim.width,(96-front.getbbox()[1])/trim.height)
+        scale = min(cw/trim.width,(ch-front.getbbox()[1])/trim.height)
         tile = trim.resize(tuple(max(1,round(n*scale)) for n in trim.size),Image.Resampling.NEAREST)
         pixels = []
         for *rgb,a in tile.get_flattened_data():
@@ -221,13 +231,13 @@ def assemble(version, data, view="sheet", previous=None):
         tile.putdata(pixels)
         if not tile.getbbox():
             raise ValueError("Empty direction after sampling")
-        atlas.paste(tile,(64*i+(64-tile.width)//2,96-tile.height))
+        atlas.paste(tile,(cw*i+(cw-tile.width)//2,ch-tile.height))
     if view == "sheet":
-        poses = {atlas.crop((64*i, 0, 64*(i+1), 96)).tobytes() for i in range(1, 8)}
+        poses = {atlas.crop((cw*i, 0, cw*(i+1), ch)).tobytes() for i in range(1, 8)}
         if len(poses) == 1:
-            raise ValueError("As sete vistas adicionais são idênticas. Use uma folha com direções diferentes.")
+            raise ValueError("The seven extra views are identical. Use a sheet with different directions.")
     stream = BytesIO()
     atlas.save(stream,"PNG")
-    result = studio.render(stream.getvalue(),name="Turntable · 8 directions",width=512,height=96,master_id=version,
+    result = studio.render(stream.getvalue(),name="Turntable · 8 directions",width=8*cw,height=ch,master_id=version,
                          parent_id=previous if previous and previous != version else None)
     return dict(result, directions=list(DIRECTIONS), warnings=warnings)

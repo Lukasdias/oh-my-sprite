@@ -8,7 +8,10 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from apps.api import app
-from packages import studio, turn
+import sqlite3
+from contextlib import closing
+
+from packages import animation, studio, turn
 from tests.test_pixel import encode
 
 
@@ -56,7 +59,8 @@ class Animation(unittest.TestCase):
             "back view, facing away from the viewer", "rear three-quarter view toward screen left",
             "profile facing screen left", "front three-quarter view toward screen left",
         ), strict=True):
-            for action, count in (("idle", 4), ("walk", 8), ("run", 8)):
+            for action, poses in animation.POSES.items():
+                count = len(poses)
                 url = f"/v1/animations/prompt?action={action}&direction={code}"
                 prompt = self.client.get(url).json()["prompt"]
                 rows = [r for r in prompt.splitlines() if r.startswith("Row ")]
@@ -126,3 +130,66 @@ class Animation(unittest.TestCase):
         self.assertEqual(turn.decode(reference).tobytes(), turn.decode(studio.read(self.source)).tobytes())
         self.assertIn("idle", prompt)
         self.assertEqual(size, "1024x1536")
+
+    @patch("packages.turn.edit")
+    def test_motion_options(self, edit):
+        options = self.client.get("/v1/animations/options").json()
+        self.assertEqual({k: v["frames"] for k, v in options.items()},
+                         {"idle": 4, "walk": 8, "run": 8, "jump": 8, "attack": 8, "hurt": 4})
+        self.assertEqual(options["jump"]["playback"], "once")
+        base = "/v1/animations/prompt?action=walk&direction=E"
+        plain = self.client.get(base).json()["prompt"]
+        styled = self.client.get(base + "&style=sneak&intensity=strong&notes=keep%20the%20hood%20up"
+                                 ).json()["prompt"]
+        self.assertIn("sneaking", styled)
+        self.assertIn(animation.INTENSITY["strong"], styled)
+        self.assertIn("never override facing", styled)
+        # Options add lines but never change the locked per-cell facing rows.
+        rows = lambda text: [r for r in text.splitlines() if r.startswith("Row ")]
+        self.assertEqual(rows(plain), rows(styled))
+        for bad in ("&style=moonwalk", "&intensity=wild", "&notes=" + "x" * 301):
+            self.assertEqual(self.client.get(base + bad).status_code, 422, bad)
+        jump = self.client.get("/v1/animations/prompt?action=jump&direction=S").json()["prompt"]
+        self.assertIn("one-shot", jump)
+        self.assertNotIn("loop seam", jump)
+        edit.return_value = self.grid(4)
+        url = self.url.replace("animations?", "animations/generate?") + "&action=hurt&direction=S"
+        self.client.post(url + "&style=heavy&notes=hit%20from%20the%20left",
+                         headers={"X-OMS-Paid": "confirmed"})
+        reference, text, size = edit.call_args.args
+        self.assertEqual(size, "1024x1536")
+        self.assertIn("heavy hit", text)
+        self.assertIn("hit from the left", text)
+
+    def test_playback(self):
+        url = self.create.replace("idle", "jump")
+        a = self.client.post(url, content=self.grid(8)).json()
+        self.assertEqual((a["playback"], a["holds"]), ("once", None))
+        path = "/v1/animations/" + a["id"] + "/revise?fps=10&" + "&".join(
+            f"order={i}" for i in range(8))
+        holds = "&" + "&".join(f"hold={n}" for n in (2, 1, 1, 3, 1, 1, 1, 4))
+        for bad in ("&playback=bounce", holds.replace("hold=4", "hold=9"),
+                    holds.replace("&hold=4", ""), holds.replace("hold=2", "hold=0")):
+            self.assertEqual(self.client.post(path + bad).status_code, 422, bad)
+        self.assertEqual(len(self.client.get(self.url).json()), 1)
+        b = self.client.post(path + "&playback=pingpong" + holds).json()
+        self.assertEqual((b["playback"], b["holds"], b["parent"]),
+                         ("pingpong", [2, 1, 1, 3, 1, 1, 1, 4], a["id"]))
+        c = self.client.post(path).json()
+        self.assertEqual((c["playback"], c["holds"]), ("once", None))
+        walk = self.client.post(self.create.replace("idle", "walk") + "&playback=pingpong",
+                                content=self.grid(8)).json()
+        self.assertEqual(walk["playback"], "pingpong")
+        self.assertEqual(TestClient(app).get(self.url).json()[1:3], [c, b])
+
+    def test_migration(self):
+        studio.DATA.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(studio.DATA / "studio.sqlite")) as con, con:
+            con.execute("DROP TABLE IF EXISTS clips")
+            con.execute("""CREATE TABLE clips (id TEXT PRIMARY KEY, source TEXT NOT NULL,
+                parent TEXT, action TEXT NOT NULL, direction TEXT NOT NULL, fps INTEGER NOT NULL,
+                png BLOB NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)""")
+            con.execute("INSERT INTO clips(id,source,action,direction,fps,png) VALUES(?,?,?,?,?,?)",
+                        ("old", self.source, "walk", "S", 8, self.grid(8)))
+        [old] = self.client.get(self.url).json()
+        self.assertEqual((old["id"], old["playback"], old["holds"]), ("old", "loop", None))

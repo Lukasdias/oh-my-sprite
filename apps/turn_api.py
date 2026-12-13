@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, UploadFile, Resp
 from fastapi.responses import FileResponse
 from PIL import Image
 
-from packages import studio, turn
+from packages import edit, studio, turn
 
 router = APIRouter(prefix="/v1/turn", tags=["sprites"], max_body_size=studio.LIMIT)
 
@@ -66,7 +66,7 @@ def generate(
         if view != "master":
             if not master:
                 raise ValueError("Approve a master first")
-            body = studio.read(studio.history(master)[0]["asset_id"], original=True)
+            body = edit.reference(master)
         return Response(turn.generate(body, view, notes), media_type="image/png")
 
 

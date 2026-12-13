@@ -11,6 +11,9 @@ export type Version = {
   parent_id?: string;
   concept_id?: string;
   warnings?: string[];
+  edit?: "pixels" | "effect" | "density";
+  effect?: string;
+  colors?: number;
 };
 export const angles = () => [
   tr("Front"),
@@ -50,6 +53,25 @@ export async function request<T>(
   if (!res.ok) {
     const detail = String((await res.json().catch(() => ({}))).detail || "");
     if (res.status === 413) throw Error(tr("Each image can be up to 20 MB."));
+    if (detail.includes("front is locked"))
+      throw Error(tr("The approved front is locked. Edit the front sprite instead."));
+    if (detail.includes("identical"))
+      throw Error(
+        tr("The seven extra views are identical. Use a sheet with different directions."),
+      );
+    const colors = detail.match(/at most (\d+) colors/);
+    if (colors)
+      throw Error(tr("Reduce to {{limit}} colors to save.", { limit: colors[1] }));
+    if (detail.includes("No visible pixels"))
+      throw Error(tr("The sprite needs at least one visible pixel."));
+    if (detail.includes("fully opaque"))
+      throw Error(tr("Use fully opaque or fully transparent pixels."));
+    if (detail.includes("density can only increase"))
+      throw Error(tr("Pixel density can only increase."));
+    if (detail.includes("Choose an effect"))
+      throw Error(tr("Choose an effect, a higher density or add notes."));
+    if (detail.includes("Confirm the provider"))
+      throw Error(tr("Confirm the paid request first."));
     if (
       detail.includes("valid transparent PNG") ||
       detail.includes("PNG exceeds")
@@ -112,8 +134,22 @@ export function download(url: string, name: string) {
   a.download = name;
   a.click();
 }
+/** Turntables hold eight 2:3 cells at 64×96, 96×144 or 128×192. */
 export function isSheet(v: Version) {
-  return v.width === 512 && v.height === 96 && v.name.startsWith("Turntable");
+  return v.name.startsWith("Turntable") && v.width * 3 === v.height * 16;
+}
+export const densities = [
+  [64, 96],
+  [96, 144],
+  [128, 192],
+];
+/** Size of one view: the whole sprite, or one turntable cell. */
+export function cell(v: Version) {
+  return isSheet(v) ? [v.width / 8, v.height] : [v.width, v.height];
+}
+export function animatable(v: Version) {
+  const [w, h] = cell(v);
+  return densities.some(([a, b]) => a === w && b === h);
 }
 export function title(v: Version) {
   return isSheet(v)

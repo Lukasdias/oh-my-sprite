@@ -66,5 +66,41 @@
   "REV-01": {
     "status": "verified",
     "test": "tests.test_animation.Animation.test_sprite_history"
+  },
+  "EDIT-01": {
+    "status": "verified",
+    "test": "tests.test_edit.Edit.test_pixel_revision"
+  },
+  "EDIT-02": {
+    "status": "verified",
+    "test": "tests.test_edit.Edit.test_sheet_front_locked"
+  },
+  "EDIT-03": {
+    "status": "verified",
+    "test": "tests.test_edit.Edit.test_enhance"
+  },
+  "EDIT-04": {
+    "status": "verified",
+    "test": "tests.test_edit.Edit.test_missing_key"
+  },
+  "EDIT-05": {
+    "status": "verified",
+    "test": "tests.test_edit.Edit.test_edited_reference"
+  },
+  "DENS-01": {
+    "status": "verified",
+    "test": "tests.test_edit.Edit.test_density"
+  },
+  "ANIM-05": {
+    "status": "verified",
+    "test": "tests.test_animation.Animation.test_motion_options"
+  },
+  "ANIM-06": {
+    "status": "verified",
+    "test": "tests.test_animation.Animation.test_playback"
+  },
+  "ANIM-07": {
+    "status": "verified",
+    "test": "tests.test_animation.Animation.test_migration"
   }
 }

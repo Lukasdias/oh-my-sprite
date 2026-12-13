@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from packages import studio
 from apps.turn_api import router
 from apps.animation_api import animations
+from apps.sprite_api import sprites
 
 load_dotenv(studio.ROOT / ".env", override=False)
 
@@ -22,6 +23,7 @@ app = FastAPI(max_body_size=studio.LIMIT, docs_url=None, redoc_url=None, openapi
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserver"])
 app.include_router(router)
 app.include_router(animations)
+app.include_router(sprites)
 
 CLIENT = Path(__file__).parent / "studio" / "dist" / "client"
 app.frontend("/assets", directory=CLIENT / "assets", fallback=None, check_dir=False)

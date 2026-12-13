@@ -1090,3 +1090,354 @@ button[aria-busy="true"] {
   line-height: 1.5;
   color: #ffbf96;
 }
+
+/* Pixel editor */
+.pixel-editor {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: var(--edge);
+  gap: 1px;
+}
+.pe-tools {
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 5px;
+  background: var(--panel);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.pe-tools button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.pe-tools button[aria-pressed="true"] {
+  color: white;
+}
+.pe-tools hr {
+  width: 24px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 5px 0;
+}
+.pe-selected {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: #253e5d;
+  box-shadow: inset 0 0 0 1px #559bee;
+  z-index: -1;
+}
+.pe-tools button svg {
+  position: relative;
+}
+.pe-canvas {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.pe-canvas .scroll {
+  inset: 0;
+}
+.pe-board {
+  position: relative;
+  margin: 24px;
+  box-shadow:
+    0 0 0 1px #ffffff26,
+    0 8px 30px #0006;
+  touch-action: none;
+}
+.pe-board canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.cursor-pencil canvas,
+.cursor-eraser canvas {
+  cursor: crosshair;
+}
+.cursor-fill canvas,
+.cursor-picker canvas {
+  cursor: cell;
+}
+.pe-grid,
+.pe-axis,
+.pe-cursor {
+  position: absolute;
+  pointer-events: none;
+}
+.pe-grid {
+  inset: 0;
+  background-image:
+    linear-gradient(to right, #ffffff17 1px, transparent 1px),
+    linear-gradient(to bottom, #ffffff17 1px, transparent 1px);
+}
+.pe-axis {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px dashed #6eb7ffaa;
+}
+.pe-cursor {
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    0 0 0 1px #000a;
+}
+.pe-footer {
+  grid-column: 2;
+  background: var(--panel);
+  padding: 10px 14px;
+  display: grid;
+  gap: 10px;
+}
+.pe-colors,
+.pe-row,
+.pe-zoom,
+.pe-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pe-row {
+  justify-content: space-between;
+}
+.pe-actions {
+  margin-left: auto;
+}
+.pe-current {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #ffffff30;
+  flex: none;
+  cursor: pointer;
+}
+.pe-current input {
+  width: 48px;
+  height: 48px;
+  margin: -7px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.pe-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.pe-palette button {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid #ffffff1c;
+}
+.pe-palette button[aria-pressed="true"] {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+.pe-zoom span {
+  min-width: 46px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pe-coords {
+  font-variant-numeric: tabular-nums;
+}
+.pe-row .segment {
+  min-width: 140px;
+}
+.bad {
+  color: #ffad9e;
+}
+
+/* Enhance and review */
+.enhance {
+  margin-top: 18px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.enhance p,
+.edit-tools small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.pane h3,
+.clip-tools h3 {
+  font-size: 12px;
+  font-weight: 600;
+  color: #d3d7e0;
+  margin: 14px 0 7px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chips button {
+  min-height: 27px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #2b2e36;
+  font-size: 12px;
+}
+.chips button[aria-pressed="true"] {
+  background: #253e5d;
+  color: white;
+  box-shadow: inset 0 0 0 1px #559bee;
+}
+.instructions {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.instructions summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.instructions summary:hover {
+  color: white;
+}
+.instructions pre {
+  margin-top: 8px;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 8px;
+  border-radius: 6px;
+  background: #16181d;
+  border: 1px solid var(--line);
+  user-select: text;
+}
+.confirm {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #1c2a3b;
+  border: 1px solid #355b88;
+}
+.confirm p {
+  color: #dbe6f5 !important;
+  margin-bottom: 10px !important;
+  line-height: 1.5;
+}
+.confirm div {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.review {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.review-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 20px;
+}
+.review figure {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+.review figcaption {
+  font-weight: 600;
+  color: white;
+}
+.review img {
+  image-rendering: pixelated;
+  object-fit: contain;
+}
+
+/* Animation playback */
+.onion {
+  display: grid;
+  place-items: center;
+}
+.onion > img {
+  grid-area: 1 / 1;
+}
+.onion .ghost {
+  opacity: 0.32;
+  filter: saturate(0.4);
+}
+.clip-tools select {
+  margin-bottom: 4px;
+}
+.clip-tools .segment button {
+  width: auto;
+}
+.clip-tools .animRow .confirm,
+.clip-tools .confirm {
+  width: 100%;
+}
+.frames button {
+  position: relative;
+}
+.frames .hold {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #2685ef;
+  color: white;
+}
+.hold-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hold-control output {
+  min-width: 26px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.playback .segment {
+  min-width: 230px;
+}
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 720px) {
+  .review-stage {
+    gap: 12px;
+    padding: 12px;
+  }
+  .pixel-editor {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .pe-tools button {
+    width: 30px;
+    height: 30px;
+  }
+}
+.anim .segment button[aria-pressed="true"] {
+  background: none;
+  box-shadow: none;
+}
