@@ -1707,3 +1707,13 @@ button[aria-busy="true"] {
 .clip-library > .tile-concept {
   justify-content: center;
 }
+
+.popup:has(.project-tools) { max-height: 88dvh; overflow-y: auto; width: min(440px, 94vw); }
+.project-tools { display: grid; gap: 8px; min-width: 0; margin-bottom: 12px; }
+.project-tools details { background: #191c22; border: 1px solid #383e49; border-radius: 8px; padding: 10px; }
+.project-tools summary { cursor: pointer; font-weight: 600; }
+.project-tools details[open] summary { margin-bottom: 10px; }
+.project-tools select { max-width: 65%; }
+.project-tools input { width: 100%; background: #101318; padding: 9px; border-radius: 6px; margin-bottom: 8px; }
+.project-tools .language { gap: 8px; margin: 6px 0; }
+.project-tools button { padding: 6px 10px; }

@@ -137,5 +137,21 @@
   },
   "TILE-09": {
     "status": "planned"
+  },
+  "PROJ-01": {
+    "status": "verified",
+    "test": "tests.test_reliability.Reliability.test_projects"
+  },
+  "BACKUP-01": {
+    "status": "verified",
+    "test": "tests.test_reliability.Reliability.test_snapshot"
+  },
+  "QUEUE-01": {
+    "status": "verified",
+    "test": "tests.test_reliability.Reliability.test_jobs"
+  },
+  "DB-01": {
+    "status": "verified",
+    "test": "tests.test_reliability.Reliability.test_schema"
   }
 }

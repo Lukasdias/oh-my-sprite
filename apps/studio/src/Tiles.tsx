@@ -1,3 +1,4 @@
+import { draftKey } from "./api";
 import { Spinner } from "./Spinner";
 import { tr } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -598,7 +599,11 @@ function Maps({
     queryFn: ({ signal }) =>
       request<Tilemap[]>("tilemaps?tileset=" + tileset.id, undefined, false, signal),
   });
-  const [draft, setDraft] = useState<Draft>();
+  const cacheKey = draftKey("map:" + tileset.id);
+  const [draft, setDraft] = useState<Draft | undefined>(() => {
+    try { return JSON.parse(localStorage.getItem(cacheKey) || "null") ?? undefined; }
+    catch { return undefined; }
+  });
   const [saved, setSaved] = useState<string>("");
   const [brush, setBrush] = useState<0 | 1>(1);
   const [grid, setGrid] = useState(true);
@@ -635,6 +640,15 @@ function Maps({
   const tiles = useMemo(() => (draft ? autotile(draft.terrain) : []), [draft]);
   const dirty = !!draft && JSON.stringify(draft.terrain) !== saved;
   useEffect(() => onDirty(dirty), [dirty]);
+  const [storageFull, setStorageFull] = useState(false);
+  useEffect(() => {
+    if (!draft) return;
+    try {
+      if (dirty) localStorage.setItem(cacheKey, JSON.stringify(draft));
+      else localStorage.removeItem(cacheKey);
+      setStorageFull(false);
+    } catch { setStorageFull(true); }
+  }, [dirty, draft, cacheKey]);
   useEffect(() => () => onDirty(false), []);
   useEffect(() => {
     if (!dirty) return;
@@ -751,7 +765,13 @@ function Maps({
   }
   function exportFile(format: "zip" | "tmj" | "tmx") {
     if (!draft?.id) return;
-    download(`/v1/tilemaps/${draft.id}/export?format=${format}`, `tilemap-${draft.id.slice(0, 8)}.${format}`);
+    const id = draft.id;
+    run(tr("Export map"), async () => {
+      const file = await request<Blob>(`tilemaps/${id}/export?format=${format}`);
+      const url = URL.createObjectURL(file);
+      download(url, `tilemap-${id.slice(0, 8)}.${format}`);
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    });
   }
   const terrains = tileset.terrains;
   const sizeInput = (dim: "width" | "height") => (
@@ -895,6 +915,7 @@ function Maps({
             {busy && status === tr("Saving map") ? <Spinner /> : <Save />}
             {draft?.id ? tr("Save map version") : tr("Save map")}
           </button>
+          {storageFull && <small role="alert">{tr("Draft storage full. Save your work now.")}</small>}
           {dirty && <small>{tr("Unsaved changes. Save to export.")}</small>}
           <button
             className="soft"

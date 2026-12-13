@@ -135,6 +135,12 @@ def run(url, tmp):
             expect(page.locator(".pe-count")).to_contain_text("2 / 32 colors")
             page.wait_for_timeout(300)
             page.screenshot(path=OUT / "pixel-editor.png")
+            # Reopening the same version must recover the exact edited pixels.
+            before_reload = canvas.evaluate("c => c.toDataURL()")
+            page.reload()
+            page.get_by_role("button", name="Pixel editor").click()
+            expect(save).to_be_enabled()
+            assert canvas.evaluate("c => c.toDataURL()") == before_reload
             save.click()
             expect(page.locator(".pe-board")).to_have_count(0)
             history = api(url, "/v1/versions")
@@ -241,6 +247,23 @@ def run(url, tmp):
             paid.pop().fulfill(body=png(grid), content_type="image/png")
             click("Reject sheet")
             assert len(api(url, "/v1/animations?source=" + dense["id"])) == 2
+
+            # Back up the workspace, then reopen a copy without mutating the source.
+            page.goto(url + "/")
+            click("Settings")
+            page.get_by_text("Backups", exact=True).click()
+            click("Back up now")
+            click("Restore copy")
+            page.wait_for_url("**/?project=*")
+            expect(page.locator(".art img")).to_be_visible()
+            click("Settings")
+            page.get_by_text("Manage projects", exact=True).click()
+            page.get_by_label("Project name").fill("Empty project")
+            click("Create")
+            page.wait_for_function("() => document.querySelector('header')?.textContent.includes('Empty project')")
+            expect(page.locator(".art img")).to_have_count(0)
+            page.goto(url + "/")
+            expect(page.locator(".art img")).to_be_visible()
 
             # Portuguese, reduced motion, narrow viewport.
             page.add_init_script("localStorage.setItem('studio-language','pt-BR')")

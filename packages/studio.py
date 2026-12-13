@@ -1,4 +1,5 @@
 """Single-user workspace shared by the web app and stdio clients."""
+from contextvars import ContextVar
 import json
 import os
 import sqlite3
@@ -14,10 +15,29 @@ DATA = Path(os.getenv("OMS_DATA", ROOT / "data")).resolve()
 LIMIT = 20 * 1024**2
 
 
+PROJECT = ContextVar("project", default="default")
+
+
+def folder():
+    key = PROJECT.get()
+    return DATA if key == "default" else DATA / "projects" / key
+
+
+SCHEMA_VERSION = 1
+
+
 def db():
-    DATA.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DATA / "studio.sqlite", timeout=10)
+    folder().mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(folder() / "studio.sqlite", timeout=10)
     connection.row_factory = sqlite3.Row
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version > SCHEMA_VERSION:
+        connection.close()
+        raise sqlite3.DatabaseError("Newer workspace schema")
+    if version == SCHEMA_VERSION:
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(clips)")}
+        if {"playback", "holds"} <= columns:
+            return connection
     connection.executescript("""
         CREATE TABLE IF NOT EXISTS assets (
             id TEXT PRIMARY KEY, name TEXT NOT NULL, original BLOB NOT NULL
@@ -44,6 +64,8 @@ def db():
         );
         CREATE INDEX IF NOT EXISTS tilemap_set ON tilemaps(tileset);
     """)
+    # Serialize upgrades even when MCP and HTTP open the same old file.
+    connection.execute("BEGIN IMMEDIATE")
     # Workspaces created before playback settings keep their clips as loops.
     columns = {row[1] for row in connection.execute("PRAGMA table_info(clips)")}
     with connection:
@@ -51,6 +73,8 @@ def db():
             connection.execute("ALTER TABLE clips ADD COLUMN playback TEXT NOT NULL DEFAULT 'loop'")
         if "holds" not in columns:
             connection.execute("ALTER TABLE clips ADD COLUMN holds TEXT")
+        if connection.execute("PRAGMA user_version").fetchone()[0] < 1:
+            connection.execute("PRAGMA user_version=1")
     return connection
 
 

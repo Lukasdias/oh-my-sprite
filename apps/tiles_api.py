@@ -1,9 +1,10 @@
 import json
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Request, Header, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
+from apps.reliability import submit
 from apps.turn_api import Upload, image_errors
 from packages import studio, tiles, turn
 
@@ -27,17 +28,21 @@ def prompt(kind: Kind, size: Size = 16, a: Terrain = "", b: Terrain = "", notes:
 
 
 @router.post("/tiles/generate")
-def generate(body: Upload, kind: Kind, size: Size = 16, a: Terrain = "", b: Terrain = "",
+def generate(request: Request, body: Upload, kind: Kind, size: Size = 16, a: Terrain = "", b: Terrain = "",
              notes: Notes = "", paid: Annotated[str | None, Header(alias="X-OMS-Paid")] = None):
     """Paid. Sends the concept and returns an unsaved sheet for review."""
     if paid != "confirmed":
         raise HTTPException(403, "Confirm the provider request first")
-    with image_errors():
-        text = tiles.instructions(kind, size, a, b, notes)
-        if not body:
-            raise ValueError("Choose a concept image")
-        data = turn.edit(body, text, "1024x1024", tiles.DEFAULTS[kind]["background"])
-        return Response(data, media_type="image/png")
+
+    def work():
+        with image_errors():
+            text = tiles.instructions(kind, size, a, b, notes)
+            if not body:
+                raise ValueError("Choose a concept image")
+            data = turn.edit(body, text, "1024x1024", tiles.DEFAULTS[kind]["background"])
+            return Response(data, media_type="image/png")
+
+    return submit(request, body, work)
 
 
 @router.post("/tiles/check")

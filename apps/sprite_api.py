@@ -1,7 +1,8 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Request, Header, HTTPException, Query, Response
 
+from apps.reliability import submit
 from apps.turn_api import Upload, image_errors
 from packages import edit, studio, turn
 
@@ -23,13 +24,17 @@ def prompt(version: str, effect: str = "none", size: str = "", notes: Notes = ""
 
 
 @sprites.post("/{version}/enhance")
-def enhance(version: str, effect: str = "none", size: str = "", notes: Notes = "",
+def enhance(request: Request, version: str, effect: str = "none", size: str = "", notes: Notes = "",
             paid: Annotated[str | None, Header(alias="X-OMS-Paid")] = None):
     """Paid. Returns an unsaved candidate PNG for review."""
     if paid != "confirmed":
         raise HTTPException(403, "Confirm the provider request first")
-    with image_errors():
-        return Response(edit.enhance(version, effect, size, notes), media_type="image/png")
+
+    def work():
+        with image_errors():
+            return Response(edit.enhance(version, effect, size, notes), media_type="image/png")
+
+    return submit(request, b"", work)
 
 
 @sprites.post("/{version}/revise")
