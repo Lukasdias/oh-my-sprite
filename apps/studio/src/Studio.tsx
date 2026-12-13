@@ -119,7 +119,11 @@ function Dialog({
   return (
     <dialog
       ref={ref}
-      onCancel={close}
+      onCancel={(event) => {
+        // Let AnimatePresence unmount the dialog before the browser closes it.
+        event.preventDefault();
+        close();
+      }}
       aria-label={title}
       onClick={(e) => {
         if (e.target === ref.current) close();

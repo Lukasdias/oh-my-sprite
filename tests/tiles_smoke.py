@@ -84,6 +84,24 @@ def run(url, tmp):
         try:
             page.goto(url + "/")
             expect(page.locator(".art img")).to_be_visible()
+            reference = tmp / "terrain.png"
+            reference.write_bytes(png(Image.new("RGB", (73, 41), "teal")))
+            upload("New concept", reference)
+            dialog = page.get_by_role("dialog")
+            expect(dialog).to_contain_text(reference.name)
+            expect(dialog.locator("img")).to_have_js_property("naturalWidth", 73)
+            page.keyboard.press("Escape")
+            expect(dialog).to_have_count(0)
+            expect(page.locator(".projects")).to_have_count(0)
+            upload("New concept", reference)
+            dialog.get_by_role("button", name="Tilemap", exact=True).press("Enter")
+            expect(page.locator(".tile-concept img")).to_have_js_property("naturalWidth", 73)
+            expect(page.locator(".tile-concept img")).to_have_js_property("naturalHeight", 41)
+            click("Sprite editor")
+            expect(page.locator(".preview")).to_have_js_property("naturalWidth", 73)
+            assert not paid and len(get(url + "/v1/versions")) == 1
+            page.reload()
+            expect(page.locator(".art img")).to_be_visible()
             click("Tiles")
             expect(page.get_by_text("Generate or import a tileset to start a map.")).to_be_visible()
             expect(page.locator(".tile-concept img")).to_be_visible()
@@ -194,6 +212,15 @@ def run(url, tmp):
             assert page.locator("body").evaluate("(e)=>e.scrollWidth") <= 390
             click("Editor de sprites")
             expect(page.locator(".art img")).to_be_visible()
+            page.locator(".studio:visible").evaluate("""(el, bytes) => {
+                const transfer = new DataTransfer();
+                transfer.items.add(new File([new Uint8Array(bytes)], "terreno.png", {type: "image/png"}));
+                el.dispatchEvent(new DragEvent("drop", {bubbles:true, dataTransfer:transfer}));
+            }""", list(reference.read_bytes()))
+            expect(dialog).to_have_accessible_name("O que você quer criar?")
+            assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
+            dialog.get_by_role("button", name="Tilemap", exact=True).click()
+            expect(page.locator(".tile-concept img:visible")).to_have_js_property("naturalWidth", 73)
             assert not paid
             assert not errors, errors
             print("Tiles smoke passed")
