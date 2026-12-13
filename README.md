@@ -48,4 +48,4 @@ Run `docker compose up -d studio` after changing `.env`. Each confirmed generati
 - Run the stdio MCP server with `docker compose run --rm -T mcp` after building Studio.
 - Stop the stack with `docker compose down`.
 
-[API and MCP setup](docs/mvp.md) · [Development and tests](AGENTS.md) · [Pixel converter](http://127.0.0.1:8765/convert)
+[API and MCP setup](docs/mvp.md) · [Development and tests](AGENTS.md)

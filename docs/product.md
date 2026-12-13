@@ -10,15 +10,6 @@ The example suggests a white-haired character with amber goggles, an orange cape
 
 Create one front-facing master by default. Require approval before optional eight-view generation. Keep the approved front unchanged, allow individual non-front redraws and export a strip of eight frames. The local demo uses pre-generated artwork. See [the current workflow](../README.md) for server-side image provider configuration.
 
-## Original converter plan
-
-1. Create a local project and drop in a PNG or JPEG. Show dimensions and a thumbnail. Keep the original immutable.
-2. Use the configured server key for generation. Local conversion and PNG import need no key.
-3. Choose a canvas, visible color limit, alpha cutoff and optional crop. Proposed defaults are 64 × 96, 32 colors and cutoff 128. Preview the crop without clipping the original.
-4. Process a copy. Show concept and result side by side, a true 1× view, integer zoom, checkerboard, light and dark backgrounds, and actual visible color count. Zoom never alters saved pixels.
-5. Save each revision separately. Switching versions restores settings and preview. Retry from the same input after failure. Show the failed stage and an actionable remedy.
-6. Export PNG or a single-frame RGBA .aseprite file with one editable character layer. Open in Aseprite only when requested. If Aseprite is missing, keep PNG export available and offer executable selection.
-
 ## Acceptance cases
 
 | ID | Observable result |

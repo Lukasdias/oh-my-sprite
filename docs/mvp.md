@@ -4,7 +4,7 @@ The first release runs a local browser studio. The longer-term architecture in a
 
 ## Character workflow
 
-The root page handles character generation. The converter lives at /convert. Studio currently has no login or session token. Only run it on a trusted machine.
+The root page handles character generation. Studio currently has no login or session token. Only run it on a trusted machine.
 
 - GET /v1/turn/options reports demo and provider booleans. The provider flag means the server has a key for the configured service, without validating live access. Both generation routes use the same server configuration. Prompt endpoints remain available for API compatibility. GET /v1/turn/prompt takes view and notes. GET /v1/turn/demo/{name} reads one of three fixed local example images.
 - POST /v1/turn/approve receives a raw transparent PNG and returns a saved master record.
@@ -43,7 +43,7 @@ In your client, use stdio with the repository as working directory. For example,
 
 Create data/imports and put a transparent PNG named bot.png there. Ask the client to call process_sprite with filename bot.png, width 64, height 96 and colors 32. Use the returned id as version_id for preview_sprite or export_sprite. list_versions returns recent metadata. Press Refresh in the studio to see new entries.
 
-Only connect a trusted client. Tools can see the shared history and preview saved sprites. The imports folder accepts direct PNG and JPEG filenames only. export_sprite writes unique files under data/exports. Set OMS_DATA to the same absolute directory in both processes to relocate the workspace. The default data/studio.sqlite stores originals and versions indefinitely. The pinned comparison image stays in browser memory unless converted. Keep private data outside Git.
+Only connect a trusted client. Tools can see the shared history and preview saved sprites. The imports folder accepts direct PNG and JPEG filenames only. export_sprite writes unique files under data/exports. Set OMS_DATA to the same absolute directory in both processes to relocate the workspace. The default data/studio.sqlite stores originals and versions indefinitely. Keep private data outside Git.
 
 ## Reproduce verification
 
@@ -53,10 +53,10 @@ From the project root after installing requirements, use the virtual environment
 .venv/Scripts/python.exe -m unittest discover -v
 .venv/Scripts/python.exe scripts/check.py
 .venv/Scripts/python.exe -m pip install playwright==1.66.0
-.venv/Scripts/python.exe -m tests.browser_smoke
+.venv/Scripts/python.exe -m tests.turn_smoke
 ```
 
-The last two commands are optional and require local Chrome. Browser and MCP tests use temporary workspaces. TestClient may emit a Starlette deprecation warning about httpx. The mock-free MCP test starts a separate stdio process and reads its saved version through the API.
+The last two commands are optional. Build Studio first and install Chrome for the browser test. Browser and MCP tests use temporary workspaces. TestClient may emit a Starlette deprecation warning about httpx. The mock-free MCP test starts a separate stdio process and reads its saved version through the API.
 
 ## Animation and revision API
 

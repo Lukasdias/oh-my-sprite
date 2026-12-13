@@ -4,8 +4,6 @@
 !packages/**/*.py
 !apps/
 !apps/*.py
-!apps/web/
-!apps/web/*
 !apps/studio/
 !apps/studio/*.json
 !apps/studio/*.ts

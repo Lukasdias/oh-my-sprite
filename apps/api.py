@@ -8,7 +8,7 @@ from pathlib import Path
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
+from fastapi.responses import JSONResponse, HTMLResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -23,8 +23,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserve
 app.include_router(router)
 app.include_router(animations)
 
-WEB = Path(__file__).with_name("web")
-CLIENT = WEB.parent / "studio" / "dist" / "client"
+CLIENT = Path(__file__).parent / "studio" / "dist" / "client"
 app.frontend("/assets", directory=CLIENT / "assets", fallback=None, check_dir=False)
 
 
@@ -49,21 +48,6 @@ def index(request: Request):
         return HTMLResponse("Build the Studio client with npm run build in apps/studio.", status_code=503)
     return HTMLResponse(page.read_text(encoding="utf8").replace(
         "<script", f'<script nonce="{request.state.nonce}"'))
-
-
-@app.get("/turn.js")
-def turn_js():
-    return FileResponse(WEB / "turn.js", media_type="text/javascript")
-
-
-@app.get("/convert")
-def conversion():
-    return FileResponse(WEB / "index.html")
-
-
-@app.get("/studio.js")
-def javascript():
-    return FileResponse(WEB / "studio.js", media_type="text/javascript")
 
 
 @app.get("/v1/versions")

@@ -12,6 +12,5 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY packages/ packages/
 COPY apps/*.py apps/
-COPY apps/web/ apps/web/
 COPY --from=ui /ui/dist/client/ apps/studio/dist/client/
 CMD ["python", "-m", "apps.api"]

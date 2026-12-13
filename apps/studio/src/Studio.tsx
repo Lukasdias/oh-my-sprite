@@ -1061,12 +1061,6 @@ function Editor({ tab, visible, add, browse, report }: EditorProps) {
                     </div>
                   </div>
                 )}
-                <div className="mt-auto pt-5">
-                  <a href="/convert" className="method">
-                    <Images />
-                    {tr("Pixel converter")} <ChevronRight />
-                  </a>
-                </div>
               </div>
             </motion.aside>
           )}

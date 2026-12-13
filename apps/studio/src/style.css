@@ -44,8 +44,7 @@ strong {
   padding-right: 18px;
   border-right: 1px solid #454850;
 }
-button,
-.method {
+button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -64,8 +63,7 @@ button:focus-visible,
 a:focus-visible {
   outline: 2px solid #6eb7ff;
 }
-button:hover:not(:disabled),
-.method:hover {
+button:hover:not(:disabled) {
   background-color: #ffffff0c;
   color: white;
 }
@@ -74,7 +72,6 @@ button:disabled {
   cursor: default;
 }
 button svg,
-.method svg,
 .bar svg {
   width: 16px;
   height: 16px;
@@ -411,18 +408,6 @@ textarea:focus {
 }
 .palette button:hover {
   outline: 1px solid white;
-}
-.method {
-  justify-content: start;
-  width: 100%;
-  padding: 10px 4px;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  font-size: 12px;
-}
-.method svg:last-child {
-  margin-left: auto;
-  width: 14px;
 }
 dialog {
   margin: auto;
