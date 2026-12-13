@@ -53,7 +53,22 @@ class Studio(unittest.TestCase):
         async with stdio_client(params) as channels, ClientSession(*channels) as client:
             await client.initialize()
             self.assertEqual({t.name for t in (await client.list_tools()).tools},
-                             {"process_sprite","list_versions","preview_sprite","export_sprite"})
+                             {"process_sprite","list_versions","preview_sprite","export_sprite",
+                              "sprite_prompt","approve_master","assemble_turntable"})
+            front = Image.new("RGBA",(12,16))
+            front.paste("gold",(2,2,10,14))
+            (folder/"front.png").write_bytes(encode(front))
+            sheet = Image.new("RGBA",(48,32))
+            for i in range(8):
+                sheet.paste(front,(12*(i%4),16*(i//4)))
+            (folder/"sheet.png").write_bytes(encode(sheet))
+            prompt = await client.call_tool("sprite_prompt",{"view":"sheet"})
+            self.assertIn("eight",prompt.content[0].text)
+            approved = await client.call_tool("approve_master",{"filename":"front.png"})
+            packed = await client.call_tool("assemble_turntable",{
+                "filename":"sheet.png","master_id":approved.structuredContent["id"]})
+            self.assertFalse(packed.isError,packed.content)
+            self.assertEqual(packed.structuredContent["width"],512)
             bad = await client.call_tool("process_sprite", {"filename":"../outside.png"})
             self.assertTrue(bad.isError)
             result = await client.call_tool("process_sprite", {"filename":"bot.png"})

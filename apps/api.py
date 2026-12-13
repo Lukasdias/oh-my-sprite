@@ -12,9 +12,11 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from packages import studio
+from apps.turn_api import router
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserver"])
+app.include_router(router)
 TOKEN = secrets.token_urlsafe(32)
 WEB = Path(__file__).with_name("web")
 
@@ -35,6 +37,16 @@ async def guard(request: Request, call_next):
 
 @app.get("/")
 def index():
+    return FileResponse(WEB / "turn.html")
+
+
+@app.get("/turn.js")
+def turn_js():
+    return FileResponse(WEB / "turn.js", media_type="text/javascript")
+
+
+@app.get("/convert")
+def conversion():
     return FileResponse(WEB / "index.html")
 
 

@@ -1,0 +1,141 @@
+"""Reference-driven sprite requests and deterministic turntable assembly."""
+import base64
+from io import BytesIO
+import os
+
+import httpx
+from PIL import Image
+
+from . import studio
+
+DIRECTIONS = ("S", "SE", "E", "NE", "N", "NW", "W", "SW")
+SIZE = (64, 96)
+
+
+def prompt(view, notes=""):
+    if view == "master":
+        task = ("Use the concept as design reference. Redesign the proportions for readability. "
+                "Draw one new full-body RPG sprite standing idle facing straight forward, "
+                "looking at the viewer. Large head, compact body, simplified details. "
+                "One centered character only. Ignore any comparison panels or text.")
+    elif view == "sheet":
+        task = ("Draw exactly eight full-body sprites of this same approved character, equally spaced "
+                "in a regular 4 column by 2 row turntable. Each figure centered in its own cell. "
+                "Top row: front, front facing screen right, right profile, rear facing right. "
+                "Bottom row: back, rear facing left, left profile, front facing left. "
+                "Rotate head, torso and feet together. Preserve the anatomical side of accessories.")
+    elif view in DIRECTIONS[1:]:
+        angle = ("front right", "right profile", "back right", "straight back", "back left",
+                 "left profile", "front left")[DIRECTIONS.index(view)-1]
+        task = f"Draw just one full-body {angle} view (screen directions) of this character. Rotate the whole body."
+    else:
+        raise ValueError("Unknown view")
+    return (task + " Keep the original identity, silhouette, hair, outfit and colors. "
+            "Crisp chunky pixel clusters for 64x96 pixels per sprite, 32 colors, dark outlines. "
+            "Transparent PNG, clear margin around every figure. No shadows, text, grid or labels. " + notes[:800])
+
+
+def generate(reference, view, notes):
+    key = os.getenv("OPENAI_API_KEY")
+    if not key:
+        raise ValueError("No API key configured. Use the agent workflow or set OPENAI_API_KEY and restart.")
+    mime = "image/png" if reference.startswith(b"\x89PNG") else "image/jpeg"
+    if mime == "image/jpeg" and not reference.startswith(b"\xff\xd8"):
+        raise ValueError("Expected a PNG or JPEG reference")
+    try:
+        response = httpx.post("https://api.openai.com/v1/images/edits",
+            headers={"Authorization": "Bearer " + key},
+            files={"image": ("reference.png" if mime == "image/png" else "reference.jpg", reference, mime)},
+            data={"model":"gpt-image-1.5", "prompt":prompt(view, notes), "background":"transparent",
+                  "output_format":"png", "size":"1536x1024" if view == "sheet" else "1024x1536"},
+            timeout=300)
+        response.raise_for_status()
+        return base64.b64decode(response.json()["data"][0]["b64_json"], validate=True)
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        raise ValueError("Image request failed. Check model access, billing and connection before retrying.") from exc
+
+
+def decode(data):
+    if len(data) > studio.LIMIT:
+        raise ValueError("PNG exceeds 20 MiB")
+    with Image.open(BytesIO(data), formats=["PNG"]) as im:
+        if im.width * im.height > 32_000_000 or im.n_frames != 1:
+            raise ValueError("Expected one static PNG up to 32 megapixels")
+        return im.convert("RGBA")
+
+
+def bounds(frame):
+    mask = frame.getchannel("A").point(lambda a: 255 if a >= 128 else 0)
+    box = mask.getbbox()
+    if not box:
+        raise ValueError("Empty sprite. Check the sheet layout.")
+    if mask.getextrema()[0] != 0:
+        raise ValueError("Use a transparent PNG with space around the sprite.")
+    return box
+
+
+def master(data):
+    frame = decode(data)
+    x,y,r,b = bounds(frame)
+    return studio.render(data, name="Approved master", crop=[x,y,r-x,b-y])
+
+
+def assemble(version, data, view="sheet", previous=None):
+    front = decode(studio.read(version))
+    if front.size != SIZE:
+        raise ValueError("Expected a 64 by 96 master")
+    if not front.getbbox():
+        raise ValueError("Master has no visible pixels")
+    source = decode(data)
+    frames = [front]
+    if view == "sheet":
+        if source.width <= source.height or source.width % 4 or source.height % 2:
+            raise ValueError("Use a landscape sheet with four equal columns and two equal rows")
+        w,h = source.width//4,source.height//2
+        bounds(source.crop((0,0,w,h)))
+        for i in range(1,8):
+            x,y = i%4*w,i//4*h
+            frames.append(source.crop((x,y,x+w,y+h)))
+    else:
+        if view not in DIRECTIONS[1:] or not previous:
+            raise ValueError("Choose a non-front direction on an existing sheet")
+        old = decode(studio.read(previous))
+        if old.size != (512,96) or old.crop((0,0,64,96)).tobytes()!=front.tobytes():
+            raise ValueError("Sheet does not match this master")
+        frames.extend(old.crop((i*64,0,i*64+64,96)) for i in range(1,8))
+        frames[DIRECTIONS.index(view)] = source
+    # Preserve the approved front exactly. Match the other frames to its visible colors.
+    palette = sorted({p[:3] for p in front.get_flattened_data() if p[3]})
+    if len(palette)>32:
+        raise ValueError("Expected at most 32 master colors")
+    cache = {}
+    atlas = Image.new("RGBA",(512,96))
+    atlas.paste(front,(0,0))
+    warnings = []
+    for i,frame in enumerate(frames[1:],1):
+        if view != "sheet" and DIRECTIONS[i]!=view:
+            atlas.paste(frame,(i*64,0))
+            continue
+        box = bounds(frame)
+        if min(box[:2])==0 or box[2]==frame.width or box[3]==frame.height:
+            warnings.append(DIRECTIONS[i]+" touches a cell edge")
+        trim = frame.crop(box)
+        scale = min(64/trim.width,(96-front.getbbox()[1])/trim.height)
+        tile = trim.resize(tuple(max(1,round(n*scale)) for n in trim.size),Image.Resampling.NEAREST)
+        pixels = []
+        for *rgb,a in tile.get_flattened_data():
+            if a<128:
+                pixels.append((0,0,0,0))
+                continue
+            key = tuple(rgb)
+            if key not in cache:
+                cache[key] = min(palette,key=lambda c:sum((v-u)**2 for v,u in zip(c,key)))
+            pixels.append((*cache[key],255))
+        tile.putdata(pixels)
+        if not tile.getbbox():
+            raise ValueError("Empty direction after sampling")
+        atlas.paste(tile,(64*i+(64-tile.width)//2,96-tile.height))
+    stream = BytesIO()
+    atlas.save(stream,"PNG")
+    result = studio.render(stream.getvalue(),name="Turntable · 8 directions",width=512,height=96)
+    return dict(result, directions=list(DIRECTIONS), warnings=warnings)

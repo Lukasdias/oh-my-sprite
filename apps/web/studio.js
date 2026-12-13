@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id)
 const token = location.hash.slice(1) || sessionStorage.getItem('oms')
 if (token) sessionStorage.setItem('oms',token)
-history.replaceState(null,'','/')
+history.replaceState(null,'','/convert')
 let file, asset, current, pinned, sourceBlob, sourceName, busy=false
 const settings=$('settings')
 function message(text,error=false){

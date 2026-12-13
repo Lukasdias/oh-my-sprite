@@ -6,7 +6,11 @@ An artist imports a concept, compares it with a small redraw and opens an editab
 
 The example suggests a white-haired character with amber goggles, an orange cape and oversized gloves. Keep those cues readable while simplifying clothing and exaggerating the head. Treat the example as a private visual reference. Use original synthetic fixtures in the public repo.
 
-## First session
+## Character studio
+
+Create one front-facing master by default. Require approval before optional eight-view generation. Keep the approved front unchanged, allow individual non-front redraws and export a strip of eight frames. The local demo uses pre-generated artwork. See [the current workflow](../README.md) for the two generation modes.
+
+## Original converter plan
 
 1. Create a local project and drop in a PNG or JPEG. Show dimensions and a thumbnail. Keep the original immutable.
 2. Select **Agent** by default. The host agent supplies a redraw using its own available image capabilities. Show **Waiting for artwork** and an import button if the host cannot hand off an image. Allow direct import of existing pixel art. Label a resized original as a conversion.

@@ -2,6 +2,17 @@
 
 The first release runs a local browser studio. The longer-term architecture in architecture.md remains a proposal. The FastAPI service and stdio MCP server call packages/studio.py directly. Neither needs the other running. One SQLite transaction saves the original and processed PNG after successful synchronous conversion. This version has one shared workspace, no background job queue and no project isolation.
 
+## Character workflow
+
+The root page handles character generation. The converter lives at /convert. Use the same local Bearer credential for all endpoints below.
+
+- GET /v1/turn/options reports availability flags. GET /v1/turn/prompt takes view and notes. GET /v1/turn/demo/{name} reads one of three fixed local example images.
+- POST /v1/turn/approve receives a raw transparent PNG and returns a saved master record.
+- POST /v1/turn/assemble takes master (version ID), view=sheet and raw PNG bytes. For a replacement supply previous (sheet version ID) and view from SE, E, NE, N, NW, W, SW. Returns a new version with direction order and geometric warnings.
+- POST /v1/turn/generate is an optional paid image request. Pass view, notes and raw concept bytes for master generation or master ID for other views. Requires X-OMS-Paid set to confirmed and an environment key. Returns a candidate PNG. No automatic retries.
+
+MCP hosts can call sprite_prompt with view master, sheet or a replacement code. Use host image generation and put returned files under data/imports. After the user approves the drawing, call approve_master(filename), then assemble_turntable(master_id, filename). For replacement also pass view and previous_id. Use preview_sprite and export_sprite with each result ID. MCP invokes no paid provider.
+
 ## Local API
 
 Run python -m apps.api from the repository virtual environment. The launcher prints a private link using a random loopback port and a fragment token. The studio removes the fragment and sends the token as a Bearer credential. Keep the link private. Restarting generates a fresh token and port. Never expose the server through a public tunnel.

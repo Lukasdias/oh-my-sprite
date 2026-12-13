@@ -22,7 +22,7 @@ def main():
             page.set_default_timeout(8000)
             errors = []
             page.on("pageerror", lambda exc: errors.append(str(exc)))
-            page.goto(url)
+            page.goto(url.replace("/#", "/convert#"))
             page.wait_for_selector("#history:not(:empty)")
             page.click("#sample")
             page.click("summary")

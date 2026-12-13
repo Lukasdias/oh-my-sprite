@@ -1,20 +1,32 @@
 # oh-my-sprite
 
-Local sprite conversion for Windows with a browser studio, FastAPI and an MCP server. No cloud account, provider key or Aseprite installation required.
-
-![The studio comparing a mint robot with its converted PNG](docs/studio.png)
+Turn a character concept into a newly drawn master sprite, then optionally build an eight-direction turntable. Windows-first browser app with FastAPI, SQLite and seven MCP tools.
 
 ## Try it on Windows
 
-1. Install Python 3.11+ (tested on 3.13) and double-click **Start Studio.cmd**. The first run creates a virtual environment and downloads dependencies. Keep the console open.
-2. Choose **Try sample** or import a PNG or JPEG. Adjust dimensions, colors, alpha cutoff and optional crop.
-3. Click **Convert sprite**, inspect at 1? or 8? and choose **Export PNG**. Reopen earlier conversions under Recent versions. Use Ctrl+C in the console to stop the service.
+1. Install Python 3.11+ (tested on 3.13). Double-click **Start Studio.cmd**. First launch installs dependencies. Keep the console open.
+2. Import concept art. Select **Single sprite** or **360? ? 8 directions**. Describe important colors, gear and anatomical sides in Design notes.
+3. With **My image agent**, copy the prompt and attach the concept to your agent. Return its transparent PNG using **Import master PNG**. Alternatively configure your own paid API key as described below.
+4. Review the candidate, approve it and export the 64?96 front PNG. For eight directions, attach the approved front to the next prompt and import the returned landscape 4?2 PNG. Keep clear margins around each character.
+5. Preview the rotation. Select a non-front direction to replace it, or front to rebuild the set. Export a frame or a horizontal 512?96 strip ordered S, SE, E, NE, N, NW, W, SW.
 
-For concept art, expand **Working from concept art?** to pin a reference and copy a prompt. Attach the concept to your own image agent and import its transparent redraw. The studio handles pixel conversion. It does not call a generation provider or remove backgrounds automatically.
+The studio replaces the sheet's first cell with the approved front. Other views snap to its palette and baseline. Inspect the result for drift, reversed accessories or incorrect poses. The preview cycles eight drawings. There is no 3D geometry or automatic semantic validation. Revisions are saved locally in Pixel converter history. The active approval session resets on reload.
+
+### Optional paid generation
+
+Set OPENAI_API_KEY in the server process environment before launching. Choose OpenAI API and confirm each request. The server sends the concept for the master, or the original approved redraw for additional views, with your design notes to the [OpenAI Images API](https://developers.openai.com/api/docs/guides/image-generation). This adapter uses gpt-image-1.5 with transparent PNG output. It requires separate billing and model access. The provider contract has mock coverage only. No credentials are needed for manual agent handoff or local processing.
+
+### Local examples
+
+Optionally place concept.png, master.png and sheet.png under data/demo. Restart and choose **Load local example**. This pre-generated shortcut skips review and never calls a provider. The folder is ignored by Git. Run the optional browser test with Playwright and Chrome using python -m tests.turn_smoke. The test saves versions and writes exports under outputs.
 
 [Studio, API, storage and MCP setup](docs/mvp.md) ? [Product plan](docs/product.md) ? [Architecture proposal](docs/architecture.md)
 
-The browser MVP uses one local workspace and synchronous renders. Native Aseprite integration is deferred. Keep the private launch link and data directory out of shared files.
+## Pixel converter
+
+The separate Pixel converter page processes existing art and lists saved versions. Aseprite integration remains deferred.
+
+![Converter with a synthetic example](docs/studio.png)
 
 ## CLI conversion
 
