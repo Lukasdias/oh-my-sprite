@@ -36,6 +36,48 @@ class Animation(unittest.TestCase):
             sheet.paste(tile, (i % (count//2)*64, i//(count//2)*96))
         return encode(sheet)
 
+    @patch("packages.turn.edit")
+    def test_pose_checks(self, provider):
+        url = f"/v1/animations/check?source={self.source}&action=idle&direction=S"
+        sheet = Image.new("RGBA", (128, 192))
+        for i in range(4):
+            sheet.paste(self.pose, (i%2*64, i//2*96))
+        sheet.paste(self.pose.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (0, 96))
+        sheet.paste("orange", (64, 96, 66, 98))
+        response = self.client.post(url, content=encode(sheet))
+        findings = {w["frame"]: w["flags"] for w in response.json()["warnings"]}
+        self.assertIn("repeat", findings[2])
+        self.assertIn("edge", findings[4])
+        self.assertNotIn(1, findings)
+        asymmetric = self.pose.copy()
+        asymmetric.paste("black", (8, 4, 29, 90))
+        key = turn.master(encode(asymmetric))["id"]
+        sheet.paste(asymmetric.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (0, 0))
+        report = self.client.post(url.replace(self.source, key), content=encode(sheet)).json()
+        self.assertIn("mirror", next(w["flags"] for w in report["warnings"] if w["frame"] == 1))
+        self.assertEqual(self.client.post(url, content=b"broken").status_code, 422)
+        provider.assert_not_called()
+
+    @patch("packages.turn.edit")
+    def test_replace_pose(self, provider):
+        data = self.grid(8)
+        url = f"/v1/animations/generate?source={self.source}&action=run&direction=S&frame="
+        paid = {"X-OMS-Paid": "confirmed"}
+        self.assertEqual(self.client.post(url+"4", content=data).status_code, 403)
+        self.assertEqual(self.client.post(url+"9", headers=paid, content=data).status_code, 422)
+        self.assertEqual(self.client.post(url+"1", headers=paid, content=b"bad").status_code, 422)
+        provider.assert_not_called()
+        provider.return_value = encode(self.pose)
+        result = self.client.post(url+"4", headers=paid, content=data)
+        self.assertEqual(result.status_code, 200)
+        provider.assert_called_once()
+        self.assertIn("airborne, B reaches ahead", provider.call_args.args[1])
+        self.assertIn(animation.FACING["S"], provider.call_args.args[1])
+        before = animation.grid(data, 8)[1]
+        after = animation.grid(result.content, 8)[1]
+        self.assertEqual([i for i in range(8) if before[i].tobytes()!=after[i].tobytes()], [3])
+        self.assertEqual(self.client.get(self.url).json(), [])
+
     def test_cycle(self):
         for action, count in [("idle", 4), ("walk", 8), ("run", 8)]:
             url = self.create.replace("idle", action)

@@ -15,6 +15,7 @@ services:
     environment:
       OMS_CONTAINER: "1"
       OMS_IMAGE_PROVIDER: ${OMS_IMAGE_PROVIDER-openai}
+      OMS_ESTIMATED_USD_PER_IMAGE: ${OMS_ESTIMATED_USD_PER_IMAGE:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports:

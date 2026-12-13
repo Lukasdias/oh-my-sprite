@@ -1,13 +1,11 @@
 import { queryOptions, skipToken } from "@tanstack/react-query";
 import { request, split, type Version } from "./api";
 
-const read = <T>(path: string, signal: AbortSignal) =>
-  request<T>(path, undefined, false, signal);
+const read = <T>(path: string, signal: AbortSignal) => request<T>(path, undefined, false, signal);
 
 export const optionsQuery = queryOptions({
   queryKey: ["studio", "options"],
-  queryFn: ({ signal }) =>
-    read<{ demo: boolean; provider: boolean }>("turn/options", signal),
+  queryFn: ({ signal }) => read<{ demo: boolean; provider: boolean }>("turn/options", signal),
 });
 
 export const historyQuery = queryOptions({
@@ -19,17 +17,11 @@ export const historyQuery = queryOptions({
 export const imageQuery = (id?: string) =>
   queryOptions({
     queryKey: ["studio", "image", id],
-    queryFn: id
-      ? ({ signal }) => read<Blob>("images/" + id, signal)
-      : skipToken,
+    queryFn: id ? ({ signal }) => read<Blob>("images/" + id, signal) : skipToken,
     staleTime: Infinity,
   });
 
-export const frameQuery = (
-  id: string | undefined,
-  blob: Blob | undefined,
-  count: number,
-) =>
+export const frameQuery = (id: string | undefined, blob: Blob | undefined, count: number) =>
   queryOptions({
     queryKey: ["studio", "image", id, "frames", count],
     queryFn: blob && id ? () => split(blob, count) : skipToken,
@@ -39,16 +31,12 @@ export const frameQuery = (
 export const originalQuery = (id?: string) =>
   queryOptions({
     queryKey: ["studio", "original", id],
-    queryFn: id
-      ? ({ signal }) => read<Blob>("images/" + id + "?original=true", signal)
-      : skipToken,
+    queryFn: id ? ({ signal }) => read<Blob>("images/" + id + "?original=true", signal) : skipToken,
     staleTime: Infinity,
   });
 export const frontQuery = (id?: string) =>
   queryOptions({
     queryKey: ["studio", "front", id],
-    queryFn: id
-      ? ({ signal }) => read<Version>("turn/front/" + id, signal)
-      : skipToken,
+    queryFn: id ? ({ signal }) => read<Version>("turn/front/" + id, signal) : skipToken,
     staleTime: Infinity,
   });

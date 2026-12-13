@@ -2,18 +2,20 @@ import { Spinner } from "./Spinner";
 import { useTranslation } from "react-i18next";
 import { tr } from "./i18n";
 import { useState, useRef, useEffect, type ComponentType } from "react";
-import {
-  useMutationState,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutationState, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { title, type Version } from "./api";
 import { historyQuery } from "./queries";
 
 type Destination = "sprite" | "tilemap";
-type Tab = { id: number; file?: File; destination?: Destination; version?: Version; status?: string };
+type Tab = {
+  id: number;
+  file?: File;
+  destination?: Destination;
+  version?: Version;
+  status?: string;
+};
 export type EditorProps = {
   tab: Tab;
   visible: boolean;
@@ -30,11 +32,9 @@ export function useJobs(id: number, onError: (e: Error) => void) {
     networkMode: "always" as const,
     retry: false,
     gcTime: 0,
-    mutationFn: ({ task }: { task: () => Promise<void>; label: string }) =>
-      task(),
+    mutationFn: ({ task }: { task: () => Promise<void>; label: string }) => task(),
     onError,
-    onSettled: () =>
-      client.invalidateQueries({ queryKey: historyQuery.queryKey }),
+    onSettled: () => client.invalidateQueries({ queryKey: historyQuery.queryKey }),
   };
   const local = useMutation(opts);
   const remote = useMutation({ ...opts, scope: { id: "paid-images" } });
@@ -42,11 +42,7 @@ export function useJobs(id: number, onError: (e: Error) => void) {
   return {
     local,
     remote,
-    status: current.isPending
-      ? current.isPaused
-        ? tr("Queued")
-        : current.variables.label
-      : "",
+    status: current.isPending ? (current.isPaused ? tr("Queued") : current.variables.label) : "",
   };
 }
 export function Workspace({ Editor }: { Editor: ComponentType<EditorProps> }) {
@@ -106,15 +102,10 @@ export function Workspace({ Editor }: { Editor: ComponentType<EditorProps> }) {
         <nav className="projects" aria-label={tr("Open tabs")} ref={bar}>
           {tabs.map((t) => {
             const task = pending.find((p) => p.id === t.id);
-            const name = t.version
-              ? title(t.version)
-              : (t.file?.name ?? tr("Home"));
+            const name = t.version ? title(t.version) : (t.file?.name ?? tr("Home"));
             return (
               <div key={t.id}>
-                <button
-                  aria-current={active === t.id || undefined}
-                  onClick={() => select(t.id)}
-                >
+                <button aria-current={active === t.id || undefined} onClick={() => select(t.id)}>
                   <span className="truncate">{name}</span>
                   <small aria-live="polite">
                     {task && <Spinner />}
@@ -146,9 +137,7 @@ export function Workspace({ Editor }: { Editor: ComponentType<EditorProps> }) {
           browse={browse}
 
           report={(status) =>
-            set((old) =>
-              old.map((t) => (t.id === tab.id ? { ...t, status } : t)),
-            )
+            set((old) => old.map((t) => (t.id === tab.id ? { ...t, status } : t)))
           }
         />
       ))}

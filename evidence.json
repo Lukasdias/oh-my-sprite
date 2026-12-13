@@ -153,5 +153,17 @@
   "DB-01": {
     "status": "verified",
     "test": "tests.test_reliability.Reliability.test_schema"
+  },
+  "QA-01": {
+    "status": "verified",
+    "test": "tests.test_animation.Animation.test_pose_checks"
+  },
+  "FRAME-01": {
+    "status": "verified",
+    "test": "tests.test_animation.Animation.test_replace_pose"
+  },
+  "USAGE-01": {
+    "status": "verified",
+    "test": "tests.test_reliability.Reliability.test_usage"
   }
 }

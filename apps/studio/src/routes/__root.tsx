@@ -1,12 +1,7 @@
 import { Tooltips } from "../Tooltips";
 import { useTranslation } from "react-i18next";
 import { useEffect } from "react";
-import {
-  createRootRoute,
-  HeadContent,
-  Scripts,
-  ClientOnly,
-} from "@tanstack/react-router";
+import { createRootRoute, HeadContent, Scripts, ClientOnly } from "@tanstack/react-router";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { useState } from "react";

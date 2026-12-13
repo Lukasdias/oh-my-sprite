@@ -126,17 +126,23 @@ def png(image):
     return out.getvalue()
 
 
-def pack(data, sprite, count):
+def grid(data, count):
     sheet = turn.decode(data)
     columns = count // 2
     if sheet.width % columns or sheet.height % 2:
         raise ValueError("Uneven animation grid")
-    cw, ch = sprite.size
     w, h = sheet.width // columns, sheet.height // 2
     cells = []
     for i in range(count):
         x, y = i % columns * w, i // columns * h
         cells.append(sheet.crop((x, y, x + w, y + h)))
+    return sheet, cells
+
+
+def pack(data, sprite, count):
+    _, cells = grid(data, count)
+    w, h = cells[0].size
+    cw, ch = sprite.size
     boxes = [turn.bounds(cell) for cell in cells]
     box = (min(b[0] for b in boxes), min(b[1] for b in boxes),
            max(b[2] for b in boxes), max(b[3] for b in boxes))

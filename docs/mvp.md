@@ -83,6 +83,11 @@ The remaining tools use a supplied drawing. Call `sprite_prompt(view, notes)` to
 
 ## Animation and revision API
 
+`GET /v1/animations/options` includes the ordered `poses` for each action. To inspect a candidate without saving, send the raw PNG to `POST /v1/animations/check` with `source`, `action` and `direction`. The response groups advisory flags by one-based frame number. Checks compare bounds, alignment, neighboring poses and the appearance of the supplied reference and its reflection. They cannot determine actual facing or verify that an action is correct.
+
+To redo one pose, use the confirmed `POST /v1/animations/generate` operation with the original generation parameters, a one-based `frame` and the candidate sheet as the request body. Only the selected character view and pose instructions go to the provider. The server fits the replacement into the chosen cell and returns a fresh unsaved sheet. The editor retains one previous candidate for undo.
+
+
 - GET /v1/animations?source=ID returns clip metadata newest first for that exact sprite version.
 - GET /v1/animations/options lists each action with its frame count, default playback and
   motion styles. Idle and hurt have four poses. Walk, run, jump and attack have eight.

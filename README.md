@@ -45,6 +45,8 @@ Select a direction and click **Animate**. Import a transparent sheet with poses 
 
 Before generating, choose a motion style, an intensity and optional notes. **Instructions sent to the image service** shows the exact prompt. Notes can't change the facing or frame layout.
 
+Expand **Motion plan** to see each pose. During review, select a numbered frame and choose **Regenerate frame** to replace it with one paid request. Undo restores the previous sheet. Warnings highlight possible flips, repeated frames, clipping and changes in alignment or appearance.
+
 Check that the character faces the same way in every frame. Set the speed, frame order, loop, ping-pong or once, and how long each frame holds. Use onion skin to compare frames, then **Save version**. The JSON export includes per-frame durations and the playback mode.
 
 ![Animation editor showing a right-facing run at 12 fps](docs/animation.png)

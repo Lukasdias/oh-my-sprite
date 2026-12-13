@@ -1,5 +1,6 @@
 from contextlib import closing
 import io
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -12,7 +13,7 @@ from PIL import Image
 
 from apps import reliability as queue
 from apps.api import app
-from packages import studio, turn
+from packages import providers, studio, turn
 
 
 class Reliability(unittest.TestCase):
@@ -69,6 +70,20 @@ class Reliability(unittest.TestCase):
         invalid = c.post("/v1/render?width=oops", content=self.png)
         self.assertEqual(invalid.json()["fields"], [["query", "width"]])
         self.assertEqual(invalid.json()["code"], "invalid_request")
+
+    def test_usage(self):
+        headers = {"Idempotency-Key": "d"*32, "X-OMS-Paid": "confirmed"}
+        with patch.dict(os.environ, OMS_IMAGE_PROVIDER="openai", OPENAI_API_KEY="fake",
+                        OMS_ESTIMATED_USD_PER_IMAGE="0.03"), patch.dict(
+                            providers.ADAPTERS, openai=lambda *args: self.png):
+            for _ in range(2):
+                response = self.client.post("/v1/turn/generate", content=self.png, headers=headers)
+                self.assertEqual(response.status_code, 202)
+            queue.worker.submit(lambda: None).result(timeout=5)
+        [job] = self.client.get("/v1/jobs").json()
+        self.assertEqual((job["provider"], job["estimate_usd"], job["status"]),
+                         ("openai", 0.03, "completed"))
+        self.assertNotIn("fake", str(job))
 
     def test_jobs(self):
         c = self.client

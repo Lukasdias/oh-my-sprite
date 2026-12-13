@@ -8,11 +8,7 @@ export function Spinner() {
       aria-hidden="true"
       className="loading-icon"
       animate={{ rotate: reduced ? 0 : 360 }}
-      transition={
-        reduced
-          ? { duration: 0 }
-          : { repeat: Infinity, duration: 0.85, ease: "linear" }
-      }
+      transition={reduced ? { duration: 0 } : { repeat: Infinity, duration: 0.85, ease: "linear" }}
     >
       <LoaderCircle size={16} />
     </motion.span>
