@@ -139,12 +139,21 @@ async def render(request: Request, width: int = 64, height: int = 96, colors: in
         raise HTTPException(422, str(exc)) from exc
 
 
+class StudioServer(uvicorn.Server):
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets=sockets)
+        if not self.started or not sockets:
+            return
+        # Smoke clients use this line as the signal to send their first request.
+        host, port = sockets[0].getsockname()[:2]
+        url = f"http://127.0.0.1:{port}/"
+        print("Local Studio:", url, flush=True)
+        if host == "127.0.0.1" and not os.getenv("OMS_NO_BROWSER"):
+            threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+
+
 if __name__ == "__main__":
     sock = socket.socket()
     container = os.getenv("OMS_CONTAINER") == "1"
     sock.bind(("0.0.0.0", 8765) if container else ("127.0.0.1", 0))
-    url = f"http://127.0.0.1:{sock.getsockname()[1]}/"
-    print("Local Studio:", url, flush=True)
-    if not container and not os.getenv("OMS_NO_BROWSER"):
-        threading.Timer(1, webbrowser.open, args=(url,)).start()
-    uvicorn.Server(uvicorn.Config(app, access_log=False)).run(sockets=[sock])
+    StudioServer(uvicorn.Config(app, access_log=False)).run(sockets=[sock])
