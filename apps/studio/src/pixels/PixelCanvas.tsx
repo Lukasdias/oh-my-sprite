@@ -5,6 +5,7 @@ import { Tool } from "./drawing";
 import { type PixelEditorModel } from "./usePixelEditor";
 
 export function PixelCanvas({
+  marquee,
   observe,
   tool,
   w,
@@ -50,6 +51,7 @@ export function PixelCanvas({
                 e.currentTarget.setPointerCapture(e.pointerId);
                 const p = point(e);
                 const t: Tool = e.button === 2 ? "eraser" : e.altKey ? "picker" : tool;
+                if (t === "select") return marquee.begin(p);
                 if (t === "picker") return pick(p);
                 snapshot();
                 if (t === "fill") {
@@ -66,13 +68,22 @@ export function PixelCanvas({
               onPointerMove={(e) => {
                 const p = point(e);
                 setHover(p[0] >= 0 && p[1] >= 0 && p[0] < w && p[1] < h ? p : null);
+                if (tool === "select") marquee.drag(p);
                 if (!stroke.current) return;
                 line(stroke.current.last, p, stroke.current.tool);
                 stroke.current.last = p;
                 lastPoint.current = p;
                 paint();
               }}
+              onLostPointerCapture={() => {
+                marquee.end();
+                if (stroke.current) {
+                  stroke.current = null;
+                  bump((n) => n + 1);
+                }
+              }}
               onPointerUp={() => {
+                marquee.end();
                 if (stroke.current) bump((n) => n + 1);
                 stroke.current = null;
               }}
@@ -82,7 +93,18 @@ export function PixelCanvas({
               <div className="pe-grid" style={{ backgroundSize: `${scale}px ${scale}px` }} />
             )}
             {mirror && <div className="pe-axis" />}
-            {hover && tool !== "fill" && tool !== "picker" && (
+            {marquee.box && (
+              <div
+                className="pe-selection"
+                style={{
+                  left: marquee.box.x * scale,
+                  top: marquee.box.y * scale,
+                  width: marquee.box.width * scale,
+                  height: marquee.box.height * scale,
+                }}
+              />
+            )}
+            {hover && tool !== "select" && tool !== "fill" && tool !== "picker" && (
               <div
                 className="pe-cursor"
                 style={{

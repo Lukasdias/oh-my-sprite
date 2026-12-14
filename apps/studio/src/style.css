@@ -1141,7 +1141,7 @@ button[aria-busy="true"] {
   min-height: 0;
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--edge);
   gap: 1px;
 }
@@ -1771,4 +1771,56 @@ button[aria-busy="true"] {
 }
 .pose-grid button[aria-pressed="true"] {
   outline: 2px solid #78afff;
+}
+
+.layer-panel {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  background: var(--panel);
+  padding: 5px 8px;
+  overflow-x: auto;
+  min-width: 0;
+}
+.layer-panel select {
+  background: var(--edge);
+  color: inherit;
+  min-width: 100px;
+  max-width: 180px;
+  padding: 6px;
+  border-radius: 5px;
+  margin-right: 4px;
+}
+.layer-panel button {
+  padding: 5px;
+  flex: none;
+}
+.layer-panel svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pe-selection {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed white;
+  background: #4b92ff33;
+  outline: 1px solid #1119;
+}
+.cursor-select canvas {
+  cursor: crosshair;
+}
+
+.pe-swatches {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 42%;
+  overflow: auto;
+}
+.pe-swatches .pe-palette {
+  flex-wrap: nowrap;
+}
+.pe-swatches button {
+  flex: none;
 }

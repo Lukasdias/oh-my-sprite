@@ -1,7 +1,8 @@
 import { tr } from "../i18n";
 
-export type Tool = "pencil" | "eraser" | "fill" | "picker";
+export type Tool = "pencil" | "eraser" | "fill" | "picker" | "select";
 export const toolKeys: Record<string, Tool> = {
+  s: "select",
   b: "pencil",
   e: "eraser",
   g: "fill",
@@ -30,33 +31,6 @@ export async function load(src: string) {
     if (data[i + 3] < 128) data.fill(0, i, i + 4);
     else data[i + 3] = 255;
   return data;
-}
-
-export function toPng(pixels: Uint8ClampedArray, w: number, h: number) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(pixels), w, h), 0, 0);
-  return new Promise<Blob>((ok, fail) =>
-    c.toBlob((b) => (b ? ok(b) : fail(Error(tr("Could not encode the PNG.")))), "image/png"),
-  );
-}
-
-/** Replace one cell of a turntable strip. The other views stay byte-identical. */
-export async function compose(strip: Blob, cell: Blob, index: number, w: number) {
-  const [a, b] = await Promise.all([createImageBitmap(strip), createImageBitmap(cell)]);
-  const c = document.createElement("canvas");
-  c.width = a.width;
-  c.height = a.height;
-  const ctx = c.getContext("2d")!;
-  ctx.drawImage(a, 0, 0);
-  ctx.clearRect(index * w, 0, w, a.height);
-  ctx.drawImage(b, index * w, 0);
-  a.close();
-  b.close();
-  return new Promise<Blob>((ok, fail) =>
-    c.toBlob((x) => (x ? ok(x) : fail(Error(tr("Could not encode the PNG.")))), "image/png"),
-  );
 }
 
 export async function doubled(src: string) {

@@ -75,7 +75,6 @@ export function useSpriteEditor({ tab, visible, add, browse, report }: EditorPro
     useSpriteEdits({
       version,
       frame,
-      strip: img.data,
       sheet,
       index,
       setIndex,

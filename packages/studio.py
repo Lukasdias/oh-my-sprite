@@ -23,7 +23,7 @@ def folder():
     return DATA if key == "default" else DATA / "projects" / key
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def db():
@@ -45,6 +45,10 @@ def db():
         CREATE TABLE IF NOT EXISTS versions (
             id TEXT PRIMARY KEY, asset TEXT NOT NULL, settings TEXT NOT NULL,
             png BLOB NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS layer_documents (
+            version TEXT NOT NULL, view INTEGER NOT NULL, document BLOB NOT NULL,
+            PRIMARY KEY (version, view)
         );
         CREATE TABLE IF NOT EXISTS clips (
             id TEXT PRIMARY KEY, source TEXT NOT NULL, parent TEXT,
@@ -73,8 +77,8 @@ def db():
             connection.execute("ALTER TABLE clips ADD COLUMN playback TEXT NOT NULL DEFAULT 'loop'")
         if "holds" not in columns:
             connection.execute("ALTER TABLE clips ADD COLUMN holds TEXT")
-        if connection.execute("PRAGMA user_version").fetchone()[0] < 1:
-            connection.execute("PRAGMA user_version=1")
+        if connection.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
+            connection.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
     return connection
 
 

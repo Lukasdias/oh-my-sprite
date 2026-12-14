@@ -53,6 +53,13 @@ def main():
         page.route("**/turn/generate*",lambda r:pending.append(r))
         def click(name):
             page.get_by_role("button",name=name,exact=True).click()
+        def intercepted(timeout=6500):
+            # Wait for the paid request itself instead of a fixed delay; fail if it never arrives.
+            for _ in range(timeout//50):
+                if pending:
+                    return
+                page.wait_for_timeout(50)
+            raise AssertionError("No generation request was intercepted")
         try:
             page.goto(url)
             click("Abrir exemplo")
@@ -140,6 +147,7 @@ def main():
             expect(page.locator(".veil")).to_contain_text("Na fila")
             page.wait_for_timeout(450)
             page.screenshot(path=output/"queue.png")
+            intercepted()
             assert len(pending)==1
             pending.pop().fulfill(path=demo/"master.png",content_type="image/png")
             expect(page.locator(".veil")).to_contain_text("Gerando desenho")
@@ -147,10 +155,11 @@ def main():
             click("Aprovar e gerar 8 vistas")
             click("Confirmar e gerar")
             expect(page.locator(".veil")).to_contain_text("Na fila")
+            intercepted()
             assert len(pending)==1
             pending.pop().fulfill(path=demo/"master.png",content_type="image/png")
             expect(page.locator(".veil")).to_contain_text("Gerando 8 vistas")
-            page.wait_for_timeout(400)
+            intercepted()
             assert len(pending)==1 and "view=sheet&master=" in pending[0].request.url
             pending.pop().fulfill(path=demo/"sheet.png",content_type="image/png")
             expect(page.locator(".film button")).to_have_count(8)
@@ -158,7 +167,8 @@ def main():
             click("Aprovar e gerar 8 vistas")
             click("Confirmar e gerar")
             expect(page.locator(".veil")).to_contain_text("Gerando 8 vistas")
-            page.wait_for_timeout(400)
+            intercepted()
+            assert len(pending)==1
             pending.pop().fulfill(status=422,json={"detail":"Empty direction"})
             expect(page.get_by_role("alert")).to_be_visible()
             expect(page.locator(".art img")).to_be_visible()

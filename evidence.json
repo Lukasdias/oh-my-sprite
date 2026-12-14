@@ -165,5 +165,13 @@
   "USAGE-01": {
     "status": "verified",
     "test": "tests.test_reliability.Reliability.test_usage"
+  },
+  "LAYER-01": {
+    "status": "verified",
+    "test": "tests.test_edit.Edit.test_layers"
+  },
+  "LAYER-02": {
+    "status": "verified",
+    "test": "tests.test_edit.Edit.test_layer_views"
   }
 }

@@ -30,6 +30,10 @@ Open a sprite and use **Edit sprite** in the right panel. Each save creates a ne
 - **AI enhance**: add an effect such as fire, ice or glow, raise the pixel density to 96 × 144 or 128 × 192, or both. Compare before and after, then accept or reject.
 - **Double pixels**: enlarge 64 × 96 to 128 × 192 without AI, then add detail by hand.
 
+Use the layer bar to add, duplicate, hide, reorder, flip or delete a layer. Save up to 12 layers per view. Reopen the saved version in **Pixel editor** to keep editing them. PNG exports and AI requests use the visible composite.
+
+Press **S** and drag a rectangle on the active layer. Use the arrow keys to move pixels, Ctrl+X/C/V to cut, copy or paste within the editor, Delete to clear and Esc to deselect. The bookmark button saves the current color in this browser for the project.
+
 In a turn, edit any view except the front. Edit the front sprite itself, then rebuild the turn.
 
 ## Animate
